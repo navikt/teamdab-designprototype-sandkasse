@@ -63,6 +63,16 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
         ? `Viser de ${MAKS_TREFF} første treffene. Skriv mer for å snevre inn.`
         : "";
 
+  const valgtErSynlig = liste.some((v) => v.ident === valgtIdent);
+  const kanVelge = valgtErSynlig && valgtIdent !== gjeldende?.ident;
+  const tilSkjermleser = !apen
+    ? ""
+    : liste.length === 0
+      ? "Ingen treff"
+      : sokAktivt
+        ? `${liste.length} treff${flere ? ", flere finnes" : ""}`
+        : "";
+
   const velg = () => {
     const valgt = finnVeilederPaIdent(valgtIdent);
     if (valgt) onVelg(visningsNavn(valgt.navn));
@@ -81,12 +91,23 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
     const mal = e.target as HTMLElement;
     if (e.key === "Enter" && mal instanceof HTMLInputElement) {
       e.preventDefault();
-      if (mal.type === "radio" && valgtIdent && valgtIdent !== gjeldende?.ident) velg();
+      if (mal.type === "radio" && kanVelge) velg();
     }
   };
 
   return (
-    <div ref={rotRef} className="relative" onKeyDown={tastIPanel}>
+    <div
+      ref={rotRef}
+      className="relative"
+      onKeyDown={tastIPanel}
+      onBlur={(e) => {
+        const ny = e.relatedTarget as Node | null;
+        if (apen && ny && !e.currentTarget.contains(ny)) setApen(false);
+      }}
+    >
+      <div aria-live="polite" className="sr-only">
+        {tilSkjermleser}
+      </div>
       <BodyShort as="span" id={labelId} className="block mb-2">
         Veileder
       </BodyShort>
@@ -98,7 +119,7 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
         aria-controls={apen ? panelId : undefined}
         aria-labelledby={`${labelId} ${id}`}
         aria-describedby={feil ? feilId : undefined}
-        className="flex w-full items-center justify-between text-left cursor-pointer"
+        className="flex w-full items-center justify-between text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ax-border-focus)]"
         style={{
           padding: "var(--ax-space-6) var(--ax-space-12)",
           font: "inherit",
@@ -118,7 +139,8 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
       {apen && (
         <div
           id={panelId}
-          className="absolute left-0 right-0 z-50 mt-1 shadow-lg"
+          tabIndex={-1}
+          className="absolute left-0 right-0 z-50 mt-1 shadow-lg outline-none"
           style={{
             background: "var(--ax-bg-default)",
             border: "1px solid var(--ax-border-default)",
@@ -135,11 +157,11 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
             onChange={(e) => setSok(e.target.value)}
             autoComplete="off"
           />
-          <div aria-live="polite">{statusTekst && <Detail className="mt-2">{statusTekst}</Detail>}</div>
+          <div>{statusTekst && <Detail className="mt-2">{statusTekst}</Detail>}</div>
 
           <div className="mt-3" style={{ border: "1px solid var(--ax-border-neutral-subtle)", borderRadius: "var(--ax-radius-4, 4px)" }}>
             {liste.length === 0 && (
-              <div role="status" style={{ padding: "var(--ax-space-12) var(--ax-space-16)" }}>
+              <div style={{ padding: "var(--ax-space-12) var(--ax-space-16)" }}>
                 <BodyShort size="small">Ingen treff</BodyShort>
               </div>
             )}
@@ -163,7 +185,7 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
           </div>
 
           <div className="mt-4 flex gap-3">
-            <Button type="button" size="small" onClick={velg} disabled={!valgtIdent || valgtIdent === gjeldende?.ident}>
+            <Button type="button" size="small" onClick={velg} disabled={!kanVelge}>
               Velg
             </Button>
             <Button type="button" size="small" variant="secondary" onClick={lukk}>
