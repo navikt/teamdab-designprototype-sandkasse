@@ -3,6 +3,7 @@
 import { PlusIcon, TrashIcon } from "@navikt/aksel-icons";
 import { BodyShort, Button, Fieldset, HGrid, ReadMore, TextField, UNSAFE_Combobox as Combobox, VStack } from "@navikt/ds-react";
 import { useEffect, useState } from "react";
+import { VeilederVelger } from "./VeilederVelger";
 import { DELTAKER_ROLLER, DeltakerRad, DeltakerRadFeil, VEILEDER_RAD_ID, visningsNavn } from "./moteUtils";
 
 interface Props {
@@ -66,15 +67,24 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
               gap="space-16"
               align="start"
             >
-              <TextField
-                id={deltakerNavnId(rad.id)}
-                size="small"
-                label={<BodyShort as="span">{erVeileder ? "Veileder" : "Deltakers navn"}</BodyShort>}
-                description={erVeileder ? undefined : <BodyShort as="span" size="small">Fornavn Etternavn</BodyShort>}
-                value={rad.navn}
-                onChange={(e) => oppdater(i, { navn: e.target.value })}
-                error={feil[rad.id]?.navn}
-              />
+              {erVeileder ? (
+                <VeilederVelger
+                  id={deltakerNavnId(rad.id)}
+                  valgtNavn={rad.navn}
+                  onVelg={(navn) => oppdater(i, { navn })}
+                  feil={feil[rad.id]?.navn}
+                />
+              ) : (
+                <TextField
+                  id={deltakerNavnId(rad.id)}
+                  size="small"
+                  label={<BodyShort as="span">Deltakers navn</BodyShort>}
+                  description={<BodyShort as="span" size="small">Fornavn Etternavn</BodyShort>}
+                  value={rad.navn}
+                  onChange={(e) => oppdater(i, { navn: e.target.value })}
+                  error={feil[rad.id]?.navn}
+                />
+              )}
               {!erVeileder && (
                 <>
                   <Combobox
