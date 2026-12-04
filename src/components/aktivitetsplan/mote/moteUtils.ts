@@ -125,7 +125,10 @@ export function validerMote(v: MoteFormVerdier): MoteFormFeil {
   return feil;
 }
 
+// Første veileder har fast id og kan ikke fjernes. Ekstra veiledere får prefikset.
 export const VEILEDER_RAD_ID = "veileder";
+export const EKSTRA_VEILEDER_PREFIKS = "veileder-";
+export const erVeilederRad = (id: string) => id === VEILEDER_RAD_ID || id.startsWith(EKSTRA_VEILEDER_PREFIKS);
 
 export interface DeltakerRad {
   id: string;
@@ -142,7 +145,7 @@ export interface DeltakerRadFeil {
 export function validerDeltakerRad(r: DeltakerRad): DeltakerRadFeil {
   const harNavn = r.navn.trim() !== "";
   const harRolle = r.roller.length > 0;
-  if (r.id === VEILEDER_RAD_ID) return harNavn ? {} : { navn: "Du må fylle ut navn på veilederen" };
+  if (erVeilederRad(r.id)) return harNavn ? {} : { navn: "Du må velge veileder" };
   if (!harNavn && !harRolle) return {};
   return {
     navn: harNavn ? undefined : "Du må fylle ut navn på deltakeren",
