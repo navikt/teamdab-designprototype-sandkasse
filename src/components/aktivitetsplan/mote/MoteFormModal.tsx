@@ -63,11 +63,13 @@ export function MoteFormModal({ kort, brukerNavn, onLagre, onClose }: Props) {
   const startDato = kort?.startDato;
   const veilederStart: Deltaker = { navn: visningsNavn(VEILEDER_NAVN), roller: ["Veileder"] };
   const eksisterende = kort?.deltakere ?? [];
-  const eksisterendeVeiledere = eksisterende.filter((d) => d.roller.includes("Veileder"));
+  // Bare rene veiledere får veilederrad; deltakere med flere roller forblir redigerbare vanlige rader.
+  const erRenVeileder = (d: Deltaker) => d.roller.length === 1 && d.roller[0] === "Veileder";
+  const eksisterendeVeiledere = eksisterende.filter(erRenVeileder);
   // Veiledere ligger alltid først, også for eldre kort uten veileder.
   const startDeltakereListe: Deltaker[] = [
     ...(eksisterendeVeiledere.length === 0 ? [veilederStart] : eksisterendeVeiledere),
-    ...eksisterende.filter((d) => !d.roller.includes("Veileder")),
+    ...eksisterende.filter((d) => !erRenVeileder(d)),
   ];
   const antallStartVeiledere = Math.max(eksisterendeVeiledere.length, 1);
 
