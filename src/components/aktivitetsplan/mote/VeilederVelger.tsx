@@ -48,7 +48,10 @@ export function VeilederVelger({ id, label = "Veileder", utelukk = [], valgtNavn
         label={<BodyShort as="span">{label}</BodyShort>}
         placeholder="Søk på navn eller Nav-ident"
         aria-description={`Viser kontorets veiledere. Søk i hele Nav med minst ${MIN_TEGN_FOR_SOK} tegn.`}
-        options={options}
+        options={[
+          ...options,
+          ...valgt.filter((v) => !options.some((option) => option.value === v.value)),
+        ]}
         filteredOptions={options}
         selectedOptions={valgt}
         value={sok}
