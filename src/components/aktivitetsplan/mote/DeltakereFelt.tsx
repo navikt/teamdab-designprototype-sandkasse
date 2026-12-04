@@ -4,7 +4,8 @@ import { PlusIcon, TrashIcon } from "@navikt/aksel-icons";
 import { BodyShort, Button, Fieldset, HGrid, ReadMore, TextField, UNSAFE_Combobox as Combobox, VStack } from "@navikt/ds-react";
 import { useEffect, useState } from "react";
 import { VeilederVelger } from "./VeilederVelger";
-import { DELTAKER_ROLLER, DeltakerRad, DeltakerRadFeil, VEILEDER_RAD_ID, visningsNavn } from "./moteUtils";
+import { finnVeileder } from "./veiledere";
+import { DELTAKER_ROLLER, DeltakerRad, DeltakerRadFeil, EKSTRA_VEILEDER_PREFIKS, VEILEDER_RAD_ID, erVeilederRad, visningsNavn } from "./moteUtils";
 
 interface Props {
   rader: DeltakerRad[];
@@ -29,25 +30,118 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
     document.getElementById(fokusId)?.focus();
   }, [fokusId]);
 
+  const leggTilVeileder = () => {
+    const id = `${EKSTRA_VEILEDER_PREFIKS}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    // Nye veiledere settes inn rett etter siste veilederrad, slik at veiledere alltid står samlet.
+    const sisteVeileder = rader.reduce((sist, r, i) => (erVeilederRad(r.id) ? i : sist), -1);
+    const nye = [...rader];
+    nye.splice(sisteVeileder + 1, 0, { id, navn: "", roller: ["Veileder"] });
+    onChange(nye);
+    setFokusId(deltakerNavnId(id));
+    setMelding(`Veileder ${antallVeiledere + 1} lagt til`);
+  };
+
   const leggTil = () => {
     // randomUUID finnes ikke i usikre kontekster (http over lokalnett, f.eks. mobiltesting).
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     onChange([...rader, { id, navn: "", roller: [] }]);
     setFokusId(deltakerNavnId(id));
-    setMelding(`Deltaker ${rader.length + 1} lagt til`);
+    setMelding(`Deltaker ${rader.length + 1 - antallVeiledere} lagt til`);
   };
 
   const slett = (indeks: number) => {
     const nyeRader = rader.filter((_, i) => i !== indeks);
     onChange(nyeRader);
+    const fjernet = rader[indeks];
     // Fokus går til forrige rad, eller til knappen hvis ingen rader er igjen.
     const forrige = nyeRader[indeks - 1] ?? nyeRader[0];
     setFokusId(forrige ? deltakerNavnId(forrige.id) : "deltaker-legg-til");
-    setMelding(`Deltaker ${indeks + 1} fjernet`);
+    setMelding(erVeilederRad(fjernet.id) ? `Veileder ${indeks + 1} fjernet` : `Deltaker ${indeks + 1 - antallVeiledere} fjernet`);
   };
 
+  const antallVeiledere = rader.filter((r) => erVeilederRad(r.id)).length;
   const oppdater = (indeks: number, endring: Partial<DeltakerRad>) =>
     onChange(rader.map((r, i) => (i === indeks ? { ...r, ...endring } : r)));
+
+  const veilederRader = rader.filter((r) => erVeilederRad(r.id));
+  // Veiledere som allerede er valgt, for å skjule dem i de andre velgerne.
+  const valgteIdenter = veilederRader.flatMap((r) => finnVeileder(r.navn, visningsNavn)?.ident ?? []);
+
+  const lagRad = (rad: DeltakerRad) => {
+    const i = rader.indexOf(rad);
+    if (erVeilederRad(rad.id)) {
+      const nummer = veilederRader.indexOf(rad) + 1;
+      const egenIdent = finnVeileder(rad.navn, visningsNavn)?.ident;
+      return (
+        <HGrid key={rad.id} columns={KOLONNER} gap="space-16" align="start">
+          <VeilederVelger
+            id={deltakerNavnId(rad.id)}
+            label={antallVeiledere > 1 ? `Veileder ${nummer}` : "Veileder"}
+            utelukk={valgteIdenter.filter((ident) => ident !== egenIdent)}
+            valgtNavn={rad.navn}
+            onVelg={(navn) => oppdater(i, { navn })}
+            feil={feil[rad.id]?.navn}
+          />
+          <div />
+          {rad.id !== VEILEDER_RAD_ID && (
+            <div className="sm:mt-[30px]">
+              <Button
+                type="button"
+                variant="tertiary"
+                size="small"
+                data-color="danger"
+                icon={<TrashIcon aria-hidden />}
+                aria-label={`Fjern veileder ${nummer}`}
+                onClick={() => slett(i)}
+              />
+            </div>
+          )}
+        </HGrid>
+      );
+    }
+    const nummer = i + 1 - antallVeiledere;
+    return (
+      <Fieldset key={rad.id} legend={`Deltaker ${nummer}`} hideLegend>
+        <HGrid columns={KOLONNER} gap="space-16" align="start">
+          <TextField
+            id={deltakerNavnId(rad.id)}
+            size="small"
+            label={<BodyShort as="span">Deltakers navn</BodyShort>}
+            description={<BodyShort as="span" size="small">Fornavn Etternavn</BodyShort>}
+            value={rad.navn}
+            onChange={(e) => oppdater(i, { navn: e.target.value })}
+            error={feil[rad.id]?.navn}
+          />
+          <Combobox
+            id={deltakerRolleId(rad.id)}
+            size="small"
+            label={<BodyShort as="span">Deltakers rolle</BodyShort>}
+            description={<BodyShort as="span" size="small">Velg en eller flere</BodyShort>}
+            isMultiSelect
+            options={DELTAKER_ROLLER}
+            selectedOptions={rad.roller}
+            onToggleSelected={(valgt, erValgt) =>
+              oppdater(i, {
+                roller: DELTAKER_ROLLER.filter((r) => (r === valgt ? erValgt : rad.roller.includes(r))),
+              })
+            }
+            error={feil[rad.id]?.rolle}
+          />
+          <div className="sm:mt-[54px]">
+            <Button
+              type="button"
+              variant="tertiary"
+              size="small"
+              data-color="danger"
+              icon={<TrashIcon aria-hidden />}
+              aria-label={`Fjern deltaker ${nummer}`}
+              onClick={() => slett(i)}
+            />
+          </div>
+        </HGrid>
+      </Fieldset>
+    );
+  };
 
   return (
     <Fieldset legend="Deltakere">
@@ -56,68 +150,22 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
           <TextField size="small" label={<BodyShort as="span">Bruker</BodyShort>} value={visningsNavn(brukerNavn)} readOnly />
         </HGrid>
 
-        {rader.map((rad, i) => {
-          const erVeileder = rad.id === VEILEDER_RAD_ID;
-          return (
-            <HGrid
-              key={rad.id}
-              role="group"
-              aria-label={erVeileder ? "Veileder" : `Deltaker ${i + 1}`}
-              columns={KOLONNER}
-              gap="space-16"
-              align="start"
-            >
-              {erVeileder ? (
-                <VeilederVelger
-                  id={deltakerNavnId(rad.id)}
-                  valgtNavn={rad.navn}
-                  onVelg={(navn) => oppdater(i, { navn })}
-                  feil={feil[rad.id]?.navn}
-                />
-              ) : (
-                <TextField
-                  id={deltakerNavnId(rad.id)}
-                  size="small"
-                  label={<BodyShort as="span">Deltakers navn</BodyShort>}
-                  description={<BodyShort as="span" size="small">Fornavn Etternavn</BodyShort>}
-                  value={rad.navn}
-                  onChange={(e) => oppdater(i, { navn: e.target.value })}
-                  error={feil[rad.id]?.navn}
-                />
-              )}
-              {!erVeileder && (
-                <>
-                  <Combobox
-                    id={deltakerRolleId(rad.id)}
-                    size="small"
-                    label={<BodyShort as="span">Deltakers rolle</BodyShort>}
-                    description={<BodyShort as="span" size="small">Velg en eller flere</BodyShort>}
-                    isMultiSelect
-                    options={DELTAKER_ROLLER}
-                    selectedOptions={rad.roller}
-                    onToggleSelected={(valgt, erValgt) =>
-                      oppdater(i, {
-                        roller: DELTAKER_ROLLER.filter((r) => (r === valgt ? erValgt : rad.roller.includes(r))),
-                      })
-                    }
-                    error={feil[rad.id]?.rolle}
-                  />
-                  <div className="sm:mt-[54px]">
-                    <Button
-                      type="button"
-                      variant="tertiary"
-                      size="small"
-                      data-color="danger"
-                      icon={<TrashIcon aria-hidden />}
-                      aria-label={`Fjern deltaker ${i + 1}`}
-                      onClick={() => slett(i)}
-                    />
-                  </div>
-                </>
-              )}
-            </HGrid>
-          );
-        })}
+        {veilederRader.map(lagRad)}
+
+        <div>
+          <Button
+            id="veileder-legg-til"
+            type="button"
+            size="small"
+            variant="secondary"
+            icon={<PlusIcon aria-hidden />}
+            onClick={leggTilVeileder}
+          >
+            Legg til flere veiledere
+          </Button>
+        </div>
+
+        {rader.filter((r) => !erVeilederRad(r.id)).map(lagRad)}
 
         <div>
           <Button
@@ -128,7 +176,7 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
             icon={<PlusIcon aria-hidden />}
             onClick={leggTil}
           >
-            Legg til flere deltakere
+            Legg til annen deltaker
           </Button>
         </div>
         <ReadMore header="Om tolk som deltaker" size="small">

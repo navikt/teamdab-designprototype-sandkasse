@@ -15,6 +15,7 @@ import {
   MoteFormVerdier,
   VARIGHETER,
   VEILEDER_NAVN,
+  EKSTRA_VEILEDER_PREFIKS,
   VEILEDER_RAD_ID,
   fraIsoDato,
   raderTilDeltakere,
@@ -62,12 +63,15 @@ export function MoteFormModal({ kort, brukerNavn, onLagre, onClose }: Props) {
   const startDato = kort?.startDato;
   const veilederStart: Deltaker = { navn: visningsNavn(VEILEDER_NAVN), roller: ["Veileder"] };
   const eksisterende = kort?.deltakere ?? [];
-  const veilederIndeks = eksisterende.findIndex((d) => d.roller.includes("Veileder"));
-  // Veileder ligger alltid først, også for eldre kort uten veileder.
-  const startDeltakereListe: Deltaker[] =
-    veilederIndeks === -1
-      ? [veilederStart, ...eksisterende]
-      : [eksisterende[veilederIndeks], ...eksisterende.filter((_, i) => i !== veilederIndeks)];
+  // Bare rene veiledere får veilederrad; deltakere med flere roller forblir redigerbare vanlige rader.
+  const erRenVeileder = (d: Deltaker) => d.roller.length === 1 && d.roller[0] === "Veileder";
+  const eksisterendeVeiledere = eksisterende.filter(erRenVeileder);
+  // Veiledere ligger alltid først, også for eldre kort uten veileder.
+  const startDeltakereListe: Deltaker[] = [
+    ...(eksisterendeVeiledere.length === 0 ? [veilederStart] : eksisterendeVeiledere),
+    ...eksisterende.filter((d) => !erRenVeileder(d)),
+  ];
+  const antallStartVeiledere = Math.max(eksisterendeVeiledere.length, 1);
 
   const [tittel, setTittel] = useState(startVerdier.tittel);
   const [klokkeslett, setKlokkeslett] = useState(startVerdier.klokkeslett);
@@ -77,7 +81,11 @@ export function MoteFormModal({ kort, brukerNavn, onLagre, onClose }: Props) {
   const [beskrivelse, setBeskrivelse] = useState(startVerdier.beskrivelse);
   const [forberedelser, setForberedelser] = useState(startVerdier.forberedelser);
   const [deltakerRader, setDeltakerRader] = useState<DeltakerRad[]>(() =>
-    startDeltakereListe.map((d, i) => ({ id: i === 0 ? VEILEDER_RAD_ID : `eksisterende-${i}`, navn: d.navn, roller: d.roller })),
+    startDeltakereListe.map((d, i) => ({
+      id: i === 0 ? VEILEDER_RAD_ID : i < antallStartVeiledere ? `${EKSTRA_VEILEDER_PREFIKS}${i}` : `eksisterende-${i}`,
+      navn: d.navn,
+      roller: d.roller,
+    })),
   );
   const [visFeil, setVisFeil] = useState(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);

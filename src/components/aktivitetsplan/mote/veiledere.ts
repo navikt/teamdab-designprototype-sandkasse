@@ -56,10 +56,11 @@ export const finnVeilederPaIdent = (ident: string) => ALLE_VEILEDERE.find((v) =>
 const normaliser = (s: string) => s.toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ").trim();
 
 // Søker i navn (begge rekkefølger) og Nav-ident, på tvers av alle enheter.
-export function sokVeiledere(sok: string): { treff: VeilederValg[]; flere: boolean } {
+export function sokVeiledere(sok: string, utelukk: string[] = []): { treff: VeilederValg[]; flere: boolean } {
   const q = normaliser(sok);
   const ord = q.split(" ");
   const alle = ALLE_VEILEDERE.filter((v) => {
+    if (utelukk.includes(v.ident)) return false;
     const tekst = normaliser(`${v.navn} ${v.ident}`);
     return ord.every((o) => tekst.includes(o));
   });

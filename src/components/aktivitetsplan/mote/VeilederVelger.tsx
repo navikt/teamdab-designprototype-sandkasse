@@ -8,6 +8,9 @@ import { visningsNavn } from "./moteUtils";
 
 interface Props {
   id: string;
+  label?: string;
+  // Identer som allerede er valgt på andre veilederrader, og som ikke skal kunne velges igjen.
+  utelukk?: string[];
   // Valgt veileders navn i visningsformat («Fornavn Etternavn»).
   valgtNavn: string;
   onVelg: (navn: string) => void;
@@ -15,7 +18,7 @@ interface Props {
 }
 
 // Samme mønster som Dropdown i veilarbportefoljeflatefs: knapp med aria-expanded og et panel som legger seg over innholdet.
-export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
+export function VeilederVelger({ id, label = "Veileder", utelukk = [], valgtNavn, onVelg, feil }: Props) {
   const labelId = useId();
   const panelId = useId();
   const feilId = useId();
@@ -51,7 +54,8 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
   }, [apen]);
 
   const sokAktivt = sok.trim().length >= MIN_TEGN_FOR_SOK;
-  const { treff, flere } = sokAktivt ? sokVeiledere(sok) : { treff: VEILEDERE_PA_ENHET, flere: false };
+  const { treff: alleTreff, flere } = sokAktivt ? sokVeiledere(sok, utelukk) : { treff: VEILEDERE_PA_ENHET, flere: false };
+  const treff = alleTreff.filter((v) => !utelukk.includes(v.ident));
   // Nåværende valg vises øverst også når det ligger utenfor kontoret, så det ikke forsvinner fra listen uten søk.
   const liste: VeilederValg[] =
     !sokAktivt && gjeldende && !treff.some((v) => v.ident === gjeldende.ident) ? [gjeldende, ...treff] : treff;
@@ -109,7 +113,7 @@ export function VeilederVelger({ id, valgtNavn, onVelg, feil }: Props) {
         {tilSkjermleser}
       </div>
       <BodyShort as="span" id={labelId} className="block mb-2">
-        Veileder
+        {label}
       </BodyShort>
       <button
         id={id}
