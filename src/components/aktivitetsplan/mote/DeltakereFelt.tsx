@@ -176,7 +176,7 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
             icon={<PlusIcon aria-hidden />}
             onClick={leggTil}
           >
-            Legg til flere deltakere
+            Legg til annen deltaker
           </Button>
         </div>
         <ReadMore header="Om tolk som deltaker" size="small">
