@@ -143,10 +143,10 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
         {rad.roller.includes("Medisinsk behandler") && (
           <LocalAlert status="warning" size="small" as="div" className="mt-4">
             <LocalAlert.Header>
-              <LocalAlert.Title as="div">Medisinsk behandler er valgt</LocalAlert.Title>
+              <LocalAlert.Title as="div">Før du gjennomfører møtet</LocalAlert.Title>
             </LocalAlert.Header>
             <LocalAlert.Content>
-              Plassholder i prototypen: Advarselsteksten er ikke avklart ennå.
+              Kontroller at Nav har rettslig grunnlag for å involvere medisinsk behandler i oppfølgingen. Er du usikker på om grunnlaget er til stede, må dette avklares før møtet gjennomføres.
             </LocalAlert.Content>
           </LocalAlert>
         )}
