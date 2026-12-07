@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusIcon, TrashIcon } from "@navikt/aksel-icons";
-import { BodyShort, Button, Fieldset, HGrid, ReadMore, TextField, UNSAFE_Combobox as Combobox, VStack } from "@navikt/ds-react";
+import { BodyShort, Button, Fieldset, HGrid, LocalAlert, ReadMore, TextField, UNSAFE_Combobox as Combobox, VStack } from "@navikt/ds-react";
 import { useEffect, useState } from "react";
 import { VeilederVelger } from "./VeilederVelger";
 import { finnVeileder } from "./veiledere";
@@ -21,14 +21,14 @@ export const deltakerNavnId = (id: string) => `deltaker-navn-${id}`;
 export const deltakerRolleId = (id: string) => `deltaker-rolle-${id}`;
 
 export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
-  const [fokusId, setFokusId] = useState<string>();
+  const [fokus, setFokus] = useState<{ id: string }>();
   const [melding, setMelding] = useState("");
 
   // Fokus flyttes etter at den nye raden er rendret.
   useEffect(() => {
-    if (!fokusId) return;
-    document.getElementById(fokusId)?.focus();
-  }, [fokusId]);
+    if (!fokus) return;
+    document.getElementById(fokus.id)?.focus();
+  }, [fokus]);
 
   const leggTilVeileder = () => {
     const id = `${EKSTRA_VEILEDER_PREFIKS}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -37,7 +37,7 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
     const nye = [...rader];
     nye.splice(sisteVeileder + 1, 0, { id, navn: "", roller: ["Veileder"] });
     onChange(nye);
-    setFokusId(deltakerNavnId(id));
+    setFokus({ id: deltakerNavnId(id) });
     setMelding(`Veileder ${antallVeiledere + 1} lagt til`);
   };
 
@@ -45,7 +45,7 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
     // randomUUID finnes ikke i usikre kontekster (http over lokalnett, f.eks. mobiltesting).
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     onChange([...rader, { id, navn: "", roller: [] }]);
-    setFokusId(deltakerNavnId(id));
+    setFokus({ id: deltakerNavnId(id) });
     setMelding(`Deltaker ${rader.length + 1 - antallVeiledere} lagt til`);
   };
 
@@ -53,9 +53,10 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
     const nyeRader = rader.filter((_, i) => i !== indeks);
     onChange(nyeRader);
     const fjernet = rader[indeks];
-    // Fokus går til forrige rad, eller til knappen hvis ingen rader er igjen.
-    const forrige = nyeRader[indeks - 1] ?? nyeRader[0];
-    setFokusId(forrige ? deltakerNavnId(forrige.id) : "deltaker-legg-til");
+    // Fokus går til legg til-knappen for radtypen, uten å åpne andre velgere.
+    setFokus({ id: erVeilederRad(fjernet.id)
+      ? "veileder-legg-til"
+      : "deltaker-legg-til" });
     setMelding(erVeilederRad(fjernet.id) ? `Veileder ${indeks + 1} fjernet` : `Deltaker ${indeks + 1 - antallVeiledere} fjernet`);
   };
 
@@ -84,7 +85,7 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
           />
           <div />
           {rad.id !== VEILEDER_RAD_ID && (
-            <div className="sm:mt-[30px]">
+            <div className="sm:mt-8 h-8 flex items-center">
               <Button
                 type="button"
                 variant="tertiary"
@@ -139,6 +140,16 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
             />
           </div>
         </HGrid>
+        {rad.roller.includes("Medisinsk behandler") && (
+          <LocalAlert status="warning" size="small" as="div" className="mt-4">
+            <LocalAlert.Header>
+              <LocalAlert.Title as="div">Medisinsk behandler er valgt</LocalAlert.Title>
+            </LocalAlert.Header>
+            <LocalAlert.Content>
+              Plassholder i prototypen: Advarselsteksten er ikke avklart ennå.
+            </LocalAlert.Content>
+          </LocalAlert>
+        )}
       </Fieldset>
     );
   };

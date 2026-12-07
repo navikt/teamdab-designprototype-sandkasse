@@ -90,7 +90,7 @@ export interface HistorikkInnslag {
   beskrivelse: string; // f.eks. «opprettet aktivitet»
 }
 
-export type DeltakerRolle = "Veileder" | "Arbeidsgiver" | "Fadder/Mentor" | "Tolk" | "Annet";
+export type DeltakerRolle = "Veileder" | "Arbeidsgiver" | "Fadder/Mentor" | "Medisinsk behandler" | "Tiltaksarrangør" | "Tolk" | "Annet";
 
 // Ekstra deltakere utover bruker og veileder, som alltid er med.
 export interface Deltaker {
