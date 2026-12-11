@@ -30,6 +30,17 @@ npm run dev
 
 Åpne [http://localhost:3000](http://localhost:3000) i nettleseren.
 
+## Nettlesertester
+
+Installer Chromium én gang, og kjør testene:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+Testene dekker veiledervelgeren i møte-modalen på desktop. De bruker utviklingsserveren på port 3000 hvis den kjører, ellers starter Playwright den.
+
 ## Testdata
 
 All data i prototypen er fiktiv og laget utelukkende for demonstrasjonsformål. Ingen reelle brukere, fødselsnumre eller personopplysninger skal forekomme i kodebasen.
