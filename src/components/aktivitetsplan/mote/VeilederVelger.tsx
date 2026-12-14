@@ -1,7 +1,6 @@
 "use client";
 
-import { XMarkIcon } from "@navikt/aksel-icons";
-import { BodyShort, Button, Detail, UNSAFE_Combobox as Combobox } from "@navikt/ds-react";
+import { BodyShort, Detail, UNSAFE_Combobox as Combobox } from "@navikt/ds-react";
 import { useRef, useState } from "react";
 import { EGEN_ENHET, MAKS_TREFF, MIN_TEGN_FOR_SOK, VEILEDERE_PA_ENHET, finnVeileder, finnVeilederPaIdent, sokVeiledere } from "./veiledere";
 import { visningsNavn } from "./moteUtils";
@@ -43,7 +42,6 @@ export function VeilederVelger({ id, label = "Veileder", utelukk = [], valgtNavn
   return (
     <div>
       <div
-        className="flex items-start gap-1"
         onKeyDown={(e) => {
           // Aksel hindrer ikke innsending med Enter når søkefeltet er tomt.
           if (e.key === "Enter" && e.target === inputRef.current) e.preventDefault();
@@ -52,7 +50,6 @@ export function VeilederVelger({ id, label = "Veileder", utelukk = [], valgtNavn
         <Combobox
           id={id}
           ref={inputRef}
-          className="min-w-0 flex-1"
           size="small"
           label={<BodyShort as="span">{label}</BodyShort>}
           placeholder="Søk på navn eller Nav-ident"
@@ -72,23 +69,6 @@ export function VeilederVelger({ id, label = "Veileder", utelukk = [], valgtNavn
           }}
           error={feil}
         />
-        {valgtNavn && (
-          <div className="mt-8 shrink-0">
-            <Button
-              type="button"
-              size="small"
-              variant="tertiary"
-              data-color="neutral"
-              icon={<XMarkIcon aria-hidden />}
-              aria-label="Fjern valgt veileder"
-              title="Fjern valgt veileder"
-              onClick={() => {
-                onVelg("");
-                inputRef.current?.focus();
-              }}
-            />
-          </div>
-        )}
       </div>
       <div aria-live="polite">
         {statusTekst && <Detail className="mt-2">{statusTekst}</Detail>}
