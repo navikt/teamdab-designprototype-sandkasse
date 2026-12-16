@@ -146,7 +146,7 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
               <LocalAlert.Title as="div">Før du gjennomfører møtet</LocalAlert.Title>
             </LocalAlert.Header>
             <LocalAlert.Content>
-              Kontroller at Nav har rettslig grunnlag for å involvere medisinsk behandler i oppfølgingen. Er du usikker på om grunnlaget er til stede, må dette avklares før møtet gjennomføres.
+              Kontroller at Nav har rettslig grunnlag for å involvere medisinsk behandler i oppfølgingen. Dersom brukeren ikke mottar en ytelse etter folketrygdloven, må du avklare grunnlaget før møtet avtales eller gjennomføres.
             </LocalAlert.Content>
           </LocalAlert>
         )}
