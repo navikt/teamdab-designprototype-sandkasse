@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDownIcon, ChevronUpIcon, CompassIcon, PencilIcon } from "@navikt/aksel-icons";
-import { Button, ExpansionCard, Heading, Modal, ReadMore, Textarea } from "@navikt/ds-react";
+import { Button, Detail, ExpansionCard, Heading, Modal, ReadMore, Textarea } from "@navikt/ds-react";
 import classNames from "classnames";
 import type { Perspektiv } from "@/components/aktivitetsplan/types";
 import { lagringsNokkel } from "@/demo/oppsett";
@@ -29,6 +29,7 @@ function MittMalKort({ nokkel, perspektiv }: { nokkel: string; perspektiv: Persp
   const tekstId = useId();
   const tekstRef = useRef<HTMLDivElement>(null);
   const mal = historikk[0]?.tekst ?? "";
+  const sistEndret = historikk[0]?.dato;
 
   useLayoutEffect(() => {
     const element = tekstRef.current;
@@ -59,18 +60,28 @@ function MittMalKort({ nokkel, perspektiv }: { nokkel: string; perspektiv: Persp
       { "border-dashed": !mal },
     )}>
       <CompassIcon aria-hidden className="mt-1.5 size-5 shrink-0" />
-      <div
-        className={classNames("-mx-1 -mb-1 min-w-0 flex-1 rounded-sm px-1 py-1", {
-          "cursor-pointer hover:bg-ax-bg-neutral-soft": kanUtvides,
-        })}
-        onClick={kanUtvides ? veksleUtvidelse : undefined}
-      >
-        <div id={tekstId} ref={tekstRef} className={classNames("wrap-anywhere", { "line-clamp-4": !erUtvidet })}>
-          <Heading level="2" size="small" className="inline">Mitt mål:</Heading>{" "}
-          <span className="whitespace-pre-wrap">
-            {mal || "Du har ikke skrevet hva målet ditt er. Beskriv målet ditt, gjerne både kortsiktige og langsiktige mål og hva slags arbeidsoppgaver du ønsker deg."}
-          </span>
+      <div className="min-w-0 flex-1">
+        <div
+          className={classNames("-mx-1 -mb-1 rounded-sm px-1 py-1", {
+            "cursor-pointer hover:bg-ax-bg-neutral-soft": kanUtvides,
+          })}
+          onClick={kanUtvides ? veksleUtvidelse : undefined}
+        >
+          <div id={tekstId} ref={tekstRef} className={classNames("wrap-anywhere", { "line-clamp-3": !erUtvidet })}>
+            <Heading level="2" size="small" className="inline">Mitt mål:</Heading>{" "}
+            <span className="whitespace-pre-wrap">
+              {mal || "Du har ikke skrevet hva målet ditt er. Beskriv målet ditt, gjerne både kortsiktige og langsiktige mål og hva slags arbeidsoppgaver du ønsker deg."}
+            </span>
+          </div>
         </div>
+        {mal && sistEndret && (
+          <div className="mt-3">
+            <Detail className="text-ax-text-neutral-subtle">
+              Sist endret:{" "}
+              <time dateTime={sistEndret}>{new Date(sistEndret).toLocaleDateString("nb-NO", { dateStyle: "long" })}</time>
+            </Detail>
+          </div>
+        )}
       </div>
       <div className="flex shrink-0">
         <Button type="button" variant="tertiary" size="small" icon={<PencilIcon aria-hidden />} onClick={() => setRedigerer(true)}>
