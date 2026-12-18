@@ -128,7 +128,7 @@ test("deltakertabellen viser ett virksomhetsfelt så lenge raden har en relevant
 
   const rad = tabell.getByRole("row", { name: "Deltaker 1" });
   await expect(rad.getByRole("textbox", { name: "Deltakers navn" })).toBeFocused();
-  const virksomhet = rad.getByRole("textbox", { name: "Virksomhet for deltaker 1" });
+  const virksomhet = rad.getByRole("textbox", { name: "Virksomhet (Navn eller org.nummer) for deltaker 1" });
   const leggTilRolle = rad.getByRole("button", { name: "Legg til rolle for deltaker 1" });
   await expect(virksomhet).toHaveCount(0);
 
