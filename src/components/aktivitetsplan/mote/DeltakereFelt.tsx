@@ -1,8 +1,9 @@
 "use client";
 
 import { PlusIcon, TrashIcon } from "@navikt/aksel-icons";
-import { BodyShort, Button, Fieldset, HGrid, LocalAlert, ReadMore, TextField, UNSAFE_Combobox as Combobox, VStack } from "@navikt/ds-react";
-import { useEffect, useState } from "react";
+import { ActionMenu, Button, Chips, ErrorMessage, Fieldset, LocalAlert, ReadMore, Table, Tag, TextField, VStack } from "@navikt/ds-react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
+import type { DeltakerRolle } from "../types";
 import { VeilederVelger } from "./VeilederVelger";
 import { finnVeileder } from "./veiledere";
 import { DELTAKER_ROLLER, DeltakerRad, DeltakerRadFeil, EKSTRA_VEILEDER_PREFIKS, VEILEDER_RAD_ID, erVeilederRad, visningsNavn } from "./moteUtils";
@@ -15,7 +16,36 @@ interface Props {
   feil: Record<string, DeltakerRadFeil>;
 }
 
-const KOLONNER = { xs: 1, sm: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.2fr)" };
+const ROLLER_FOR_NY_DELTAKER: DeltakerRolle[] = [...DELTAKER_ROLLER.filter((rolle) => rolle !== "Annet"), "Veileder", "Annet"];
+const ROLLE_CHIPS = "min-h-(--ax-space-32) items-center";
+const rolleTekst = (rolle: DeltakerRolle) => rolle === "Fadder/Mentor" ? "Mentor/Fadder" : rolle;
+
+function RolleMeny({ knapp, roller, onVelg }: {
+  knapp: ReactElement;
+  roller: readonly DeltakerRolle[];
+  onVelg: (rolle: DeltakerRolle) => void;
+}) {
+  return (
+    <ActionMenu>
+      <ActionMenu.Trigger>{knapp}</ActionMenu.Trigger>
+      <ActionMenu.Content>
+        <ActionMenu.Group label="Velg rolle">
+          {roller.map((rolle) => (
+            <ActionMenu.Item key={rolle} onSelect={() => onVelg(rolle)}>{rolleTekst(rolle)}</ActionMenu.Item>
+          ))}
+        </ActionMenu.Group>
+      </ActionMenu.Content>
+    </ActionMenu>
+  );
+}
+
+function FastRolle({ rolle }: { rolle: "Bruker" | "Veileder" }) {
+  return (
+    <Tag variant="moderate" data-color="neutral" size="small" className="flex! rounded-full! px-(--ax-space-8)! [font:inherit]! tracking-[inherit]!">
+      {rolle}
+    </Tag>
+  );
+}
 
 export const deltakerNavnId = (id: string) => `deltaker-navn-${id}`;
 export const deltakerRolleId = (id: string) => `deltaker-rolle-${id}`;
@@ -23,6 +53,7 @@ export const deltakerRolleId = (id: string) => `deltaker-rolle-${id}`;
 export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
   const [fokus, setFokus] = useState<{ id: string }>();
   const [melding, setMelding] = useState("");
+  const nesteRad = useRef(0);
 
   // Fokus flyttes etter at den nye raden er rendret.
   useEffect(() => {
@@ -30,118 +61,162 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
     document.getElementById(fokus.id)?.focus();
   }, [fokus]);
 
-  const leggTilVeileder = () => {
-    const id = `${EKSTRA_VEILEDER_PREFIKS}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    // Nye veiledere settes inn rett etter siste veilederrad, slik at veiledere alltid står samlet.
-    const sisteVeileder = rader.reduce((sist, r, i) => (erVeilederRad(r.id) ? i : sist), -1);
+  const veilederRader = rader.filter((rad) => erVeilederRad(rad.id));
+  const deltakerRader = rader.filter((rad) => !erVeilederRad(rad.id));
+  const valgteIdenter = veilederRader.flatMap((rad) => finnVeileder(rad.navn, visningsNavn)?.ident ?? []);
+
+  const leggTil = (rolle: DeltakerRolle) => {
+    const erVeileder = rolle === "Veileder";
+    const id = `${erVeileder ? EKSTRA_VEILEDER_PREFIKS : ""}ny-${++nesteRad.current}`;
     const nye = [...rader];
-    nye.splice(sisteVeileder + 1, 0, { id, navn: "", roller: ["Veileder"] });
-    onChange(nye);
-    setFokus({ id: deltakerNavnId(id) });
-    setMelding(`Veileder ${antallVeiledere + 1} lagt til`);
+    nye.splice(erVeileder ? veilederRader.length : rader.length, 0, { id, navn: "", roller: [rolle] });
+    // Menyen flytter fokus tilbake til knappen ved lukking. Fokuser den nye raden etterpå.
+    setTimeout(() => {
+      onChange(nye);
+      setFokus({ id: deltakerNavnId(id) });
+      setMelding(erVeileder
+        ? `Veileder ${veilederRader.length + 1} lagt til`
+        : `Deltaker ${deltakerRader.length + 1} lagt til som ${rolleTekst(rolle)}`);
+    }, 0);
   };
 
-  const leggTil = () => {
-    // randomUUID finnes ikke i usikre kontekster (http over lokalnett, f.eks. mobiltesting).
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    onChange([...rader, { id, navn: "", roller: [] }]);
-    setFokus({ id: deltakerNavnId(id) });
-    setMelding(`Deltaker ${rader.length + 1 - antallVeiledere} lagt til`);
-  };
+  const oppdater = (id: string, endring: Partial<DeltakerRad>) =>
+    onChange(rader.map((rad) => (rad.id === id ? { ...rad, ...endring } : rad)));
 
-  const slett = (indeks: number) => {
-    const nyeRader = rader.filter((_, i) => i !== indeks);
-    onChange(nyeRader);
-    const fjernet = rader[indeks];
-    // Fokus går til legg til-knappen for radtypen, uten å åpne andre velgere.
-    setFokus({ id: erVeilederRad(fjernet.id)
-      ? "veileder-legg-til"
-      : "deltaker-legg-til" });
-    setMelding(erVeilederRad(fjernet.id) ? `Veileder ${indeks + 1} fjernet` : `Deltaker ${indeks + 1 - antallVeiledere} fjernet`);
-  };
+  const lagRad = (rad: DeltakerRad, indeks: number) => {
+    const erVeileder = erVeilederRad(rad.id);
+    const radnavn = `${erVeileder ? "Veileder" : "Deltaker"} ${indeks + 1}`;
+    const radnavnLiten = radnavn.toLowerCase();
+    const egenIdent = erVeileder ? finnVeileder(rad.navn, visningsNavn)?.ident : undefined;
+    const navnId = deltakerNavnId(rad.id);
+    const rolleId = deltakerRolleId(rad.id);
+    const rolleFeil = feil[rad.id]?.rolle;
+    const ledigeRoller = DELTAKER_ROLLER.filter((rolle) => !rad.roller.includes(rolle));
+    const visVirksomhet = rad.roller.includes("Arbeidsgiver") || rad.roller.includes("Fadder/Mentor");
 
-  const antallVeiledere = rader.filter((r) => erVeilederRad(r.id)).length;
-  const oppdater = (indeks: number, endring: Partial<DeltakerRad>) =>
-    onChange(rader.map((r, i) => (i === indeks ? { ...r, ...endring } : r)));
-
-  const veilederRader = rader.filter((r) => erVeilederRad(r.id));
-  // Veiledere som allerede er valgt, for å skjule dem i de andre velgerne.
-  const valgteIdenter = veilederRader.flatMap((r) => finnVeileder(r.navn, visningsNavn)?.ident ?? []);
-
-  const lagRad = (rad: DeltakerRad) => {
-    const i = rader.indexOf(rad);
-    if (erVeilederRad(rad.id)) {
-      const nummer = veilederRader.indexOf(rad) + 1;
-      const egenIdent = finnVeileder(rad.navn, visningsNavn)?.ident;
-      return (
-        <HGrid key={rad.id} columns={KOLONNER} gap="space-16" align="start">
-          <VeilederVelger
-            id={deltakerNavnId(rad.id)}
-            label={antallVeiledere > 1 ? `Veileder ${nummer}` : "Veileder"}
-            utelukk={valgteIdenter.filter((ident) => ident !== egenIdent)}
-            valgtNavn={rad.navn}
-            onVelg={(navn) => oppdater(i, { navn })}
-            feil={feil[rad.id]?.navn}
-          />
-          <div />
-          {rad.id !== VEILEDER_RAD_ID && (
-            <div className="sm:mt-8 h-8 flex items-center">
-              <Button
-                type="button"
-                variant="tertiary"
-                size="small"
-                data-color="danger"
-                icon={<TrashIcon aria-hidden />}
-                aria-label={`Fjern veileder ${nummer}`}
-                onClick={() => slett(i)}
-              />
-            </div>
-          )}
-        </HGrid>
-      );
-    }
-    const nummer = i + 1 - antallVeiledere;
     return (
-      <Fieldset key={rad.id} legend={`Deltaker ${nummer}`} hideLegend>
-        <HGrid columns={KOLONNER} gap="space-16" align="start">
-          <TextField
-            id={deltakerNavnId(rad.id)}
-            size="small"
-            label={<BodyShort as="span">Deltakers navn</BodyShort>}
-            description={<BodyShort as="span" size="small">Fornavn Etternavn</BodyShort>}
-            value={rad.navn}
-            onChange={(e) => oppdater(i, { navn: e.target.value })}
-            error={feil[rad.id]?.navn}
-          />
-          <Combobox
-            id={deltakerRolleId(rad.id)}
-            size="small"
-            label={<BodyShort as="span">Deltakers rolle</BodyShort>}
-            description={<BodyShort as="span" size="small">Velg en eller flere</BodyShort>}
-            isMultiSelect
-            options={DELTAKER_ROLLER}
-            selectedOptions={rad.roller}
-            onToggleSelected={(valgt, erValgt) =>
-              oppdater(i, {
-                roller: DELTAKER_ROLLER.filter((r) => (r === valgt ? erValgt : rad.roller.includes(r))),
-              })
-            }
-            error={feil[rad.id]?.rolle}
-          />
-          <div className="sm:mt-[54px]">
+      <Table.Row key={rad.id} aria-label={radnavn} className="align-top">
+        <Table.DataCell>
+          {erVeileder ? (
+            <VeilederVelger
+              id={navnId}
+              label={veilederRader.length > 1 ? radnavn : "Veileder"}
+              utelukk={valgteIdenter.filter((ident) => ident !== egenIdent)}
+              valgtNavn={rad.navn}
+              onVelg={(navn) => oppdater(rad.id, { navn })}
+              feil={feil[rad.id]?.navn}
+            />
+          ) : (
+            <TextField
+              id={navnId}
+              size="small"
+              label="Deltakers navn"
+              hideLabel
+              value={rad.navn}
+              onChange={(e) => oppdater(rad.id, { navn: e.target.value })}
+              error={feil[rad.id]?.navn}
+            />
+          )}
+        </Table.DataCell>
+        <Table.DataCell>
+          <Chips size="small" className={ROLLE_CHIPS} aria-label={`Roller for ${radnavnLiten}`}>
+            {erVeileder ? <FastRolle rolle="Veileder" /> : []}
+            {DELTAKER_ROLLER.filter((rolle) => rad.roller.includes(rolle)).map((rolle) => (
+              <Chips.Removable
+                key={rolle}
+                onDelete={() => {
+                  oppdater(rad.id, { roller: rad.roller.filter((valgt) => valgt !== rolle) });
+                  setFokus({ id: rolleId });
+                  setMelding(`${rolleTekst(rolle)} fjernet fra ${radnavnLiten}`);
+                }}
+              >
+                {rolleTekst(rolle)}
+              </Chips.Removable>
+            ))}
+            <RolleMeny
+              roller={ledigeRoller}
+              onVelg={(rolle) => {
+                oppdater(rad.id, { roller: [...rad.roller, rolle] });
+                if (ledigeRoller.length === 1) setTimeout(() => document.getElementById(navnId)?.focus(), 0);
+                setMelding(`${rolleTekst(rolle)} lagt til for ${radnavnLiten}`);
+              }}
+              knapp={
+                <Button
+                  id={rolleId}
+                  type="button"
+                  variant="tertiary"
+                  size="small"
+                  disabled={ledigeRoller.length === 0}
+                  icon={<PlusIcon aria-hidden />}
+                  aria-label={`Legg til rolle for ${radnavnLiten}`}
+                  aria-describedby={rolleFeil ? `${rolleId}-feil` : undefined}
+                />
+              }
+            />
+          </Chips>
+          {rolleFeil && <ErrorMessage id={`${rolleId}-feil`} size="small">{rolleFeil}</ErrorMessage>}
+          {visVirksomhet && (
+            <TextField
+              className="mt-2"
+              size="small"
+              label={<>Virksomhet <span className="sr-only">for {radnavnLiten}</span></>}
+              placeholder="Navn eller organisasjonsnummer"
+              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+            />
+          )}
+        </Table.DataCell>
+        <Table.DataCell align="right">
+          {rad.id !== VEILEDER_RAD_ID && (
             <Button
               type="button"
               variant="tertiary"
               size="small"
               data-color="danger"
               icon={<TrashIcon aria-hidden />}
-              aria-label={`Fjern deltaker ${nummer}`}
-              onClick={() => slett(i)}
+              aria-label={`Fjern ${radnavnLiten}`}
+              onClick={() => {
+                onChange(rader.filter(({ id }) => id !== rad.id));
+                setFokus({ id: "deltaker-legg-til" });
+                setMelding(`${radnavn} fjernet`);
+              }}
             />
-          </div>
-        </HGrid>
-        {rad.roller.includes("Medisinsk behandler") && (
-          <LocalAlert status="warning" size="small" as="div" className="mt-4">
+          )}
+        </Table.DataCell>
+      </Table.Row>
+    );
+  };
+
+  return (
+    <Fieldset legend="Deltakere">
+      <VStack gap="space-16">
+        <Table zebraStripes aria-label="Deltakere" className="table-fixed">
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell scope="col" className="w-[40%]">Navn</Table.HeaderCell>
+              <Table.HeaderCell scope="col">Roller</Table.HeaderCell>
+              <Table.HeaderCell scope="col" className="w-12">
+                <span className="sr-only">Handlinger</span>
+              </Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            <Table.Row className="align-top">
+              <Table.DataCell>
+                <TextField size="small" label="Bruker" hideLabel value={visningsNavn(brukerNavn)} readOnly />
+              </Table.DataCell>
+              <Table.DataCell>
+                <Chips size="small" className={ROLLE_CHIPS} aria-label="Roller for bruker">
+                  <FastRolle rolle="Bruker" />
+                </Chips>
+              </Table.DataCell>
+              <Table.DataCell />
+            </Table.Row>
+            {veilederRader.map(lagRad)}
+            {deltakerRader.map(lagRad)}
+          </Table.Body>
+        </Table>
+        {rader.some((rad) => rad.roller.includes("Medisinsk behandler")) && (
+          <LocalAlert status="warning" size="small" as="div">
             <LocalAlert.Header>
               <LocalAlert.Title as="div">Før du gjennomfører møtet</LocalAlert.Title>
             </LocalAlert.Header>
@@ -150,45 +225,16 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
             </LocalAlert.Content>
           </LocalAlert>
         )}
-      </Fieldset>
-    );
-  };
-
-  return (
-    <Fieldset legend="Deltakere">
-      <VStack gap="space-16">
-        <HGrid columns={KOLONNER} gap="space-16">
-          <TextField size="small" label={<BodyShort as="span">Bruker</BodyShort>} value={visningsNavn(brukerNavn)} readOnly />
-        </HGrid>
-
-        {veilederRader.map(lagRad)}
-
         <div>
-          <Button
-            id="veileder-legg-til"
-            type="button"
-            size="small"
-            variant="secondary"
-            icon={<PlusIcon aria-hidden />}
-            onClick={leggTilVeileder}
-          >
-            Legg til flere veiledere
-          </Button>
-        </div>
-
-        {rader.filter((r) => !erVeilederRad(r.id)).map(lagRad)}
-
-        <div>
-          <Button
-            id="deltaker-legg-til"
-            type="button"
-            size="small"
-            variant="secondary"
-            icon={<PlusIcon aria-hidden />}
-            onClick={leggTil}
-          >
-            Legg til annen deltaker
-          </Button>
+          <RolleMeny
+            roller={ROLLER_FOR_NY_DELTAKER}
+            onVelg={leggTil}
+            knapp={
+              <Button id="deltaker-legg-til" type="button" size="small" variant="secondary" icon={<PlusIcon aria-hidden />}>
+                Legg til deltaker
+              </Button>
+            }
+          />
         </div>
         <ReadMore header="Om tolk som deltaker" size="small">
           Du kan trygt legge til tolk. Navnet på tolk vises ikke for andre enn Nav.
