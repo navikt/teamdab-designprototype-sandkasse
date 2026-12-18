@@ -1,0 +1,5 @@
+:HL["/teamdab-designprototype-sandkasse/_next/static/chunks/05ix5h7392gf0.css","style"]
+:HL["https://cdn.nav.no/aksel/fonts/SourceSans3-normal.woff2","font",{"crossOrigin":"anonymous","type":"font/woff2"}]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"minaktivitetsplan","h":96,"c":"$Q2"}]]
+0:{"b":"n3gBWHYdlTzWisysmJN5z","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
