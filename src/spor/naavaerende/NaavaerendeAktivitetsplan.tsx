@@ -22,7 +22,11 @@ export function NaavaerendeAktivitetsplan({ perspektiv, brukerNavn }: Props) {
   return (
     <>
       <div className="w-full max-w-3xl px-6">
-        <AktivitetsplanSection onOpprettMote={() => setMoteModal({ type: "opprett" })} onOpprettIjobb={() => setIjobbModal({ type: "opprett" })} />
+        <AktivitetsplanSection
+          perspektiv={perspektiv}
+          onOpprettMote={() => setMoteModal({ type: "opprett" })}
+          onOpprettIjobb={() => setIjobbModal({ type: "opprett" })}
+        />
       </div>
       <div className="w-full px-6">
         <AktivitetsplanBoard
