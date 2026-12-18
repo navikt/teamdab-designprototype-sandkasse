@@ -15,7 +15,7 @@ const FOR_BRUKER_OG_NAV_ANSATT = ["En jobb jeg vil søke på", "En jobb jeg har 
 export function LeggTilAktivitetMeny({ onVelgMote, onVelgIjobb }: Props) {
   return (
     <Dropdown>
-      <Button as={Dropdown.Toggle} variant="primary" size="small" icon={<PlusIcon aria-hidden />} iconPosition="left">
+      <Button as={Dropdown.Toggle} variant="primary" icon={<PlusIcon aria-hidden />} iconPosition="left">
         Legg til aktivitet
       </Button>
       <Dropdown.Menu placement="bottom-start">
