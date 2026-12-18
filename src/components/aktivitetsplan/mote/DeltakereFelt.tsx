@@ -159,8 +159,12 @@ export function DeltakereFelt({ rader, onChange, brukerNavn, feil }: Props) {
             <TextField
               className="mt-2"
               size="small"
-              label={<>Virksomhet <span className="sr-only">for {radnavnLiten}</span></>}
-              placeholder="Navn eller organisasjonsnummer"
+              label={
+                <>
+                  Virksomhet <span className="font-normal">(Navn eller org.nummer)</span>{" "}
+                  <span className="sr-only">for {radnavnLiten}</span>
+                </>
+              }
               onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
             />
           )}
