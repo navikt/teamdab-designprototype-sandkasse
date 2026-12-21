@@ -21,7 +21,7 @@ import { medRetur, trygtRetur } from "@/demo/retur";
 import { useDemoRouter } from "@/demo/useOppsett";
 import { AvtaltInfoModal, RefleksjonsPaminnelse, Seksjon, SoknadKravKort, VeilederHint } from "./Framtid2Deler";
 import { inndel, soknaderSisteUke } from "./inndeling";
-import { RefleksjonIModal } from "./RefleksjonDeler";
+import { RefleksjonIModal, RefleksjonModal } from "./RefleksjonDeler";
 import { lagHint, reflekterbare, sorterUbesvarte, ubesvarte, useRefleksjoner } from "./refleksjoner";
 
 export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeileder: boolean; embedded?: boolean }) {
@@ -31,6 +31,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
   const searchParams = useSearchParams();
   const [kort, setKort] = useAktivitetsKort();
   const [avtaltInfo, setAvtaltInfo] = useState(false);
+  const [refKort, setRefKort] = useState<AktivitetsKort | null>(null);
   const [moteModal, setMoteModal] = useState<MoteModalState>(null);
   const [ijobbModal, setIjobbModal] = useState<IjobbModalState>(null);
   const { refleksjoner, setRefleksjoner } = useRefleksjoner();
@@ -176,7 +177,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
             {!embedded && venter.length > 0 && (
               <RefleksjonsPaminnelse
                 kort={venter[0]}
-                onApne={() => gaTil("/minaktivitetsplan/refleksjoner")}
+                onApne={() => setRefKort(venter[0])}
               />
             )}
 
@@ -242,15 +243,25 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
             ekstra={
               !embedded && reflekterbare([aktivtKort]).length > 0 ? (
                 <RefleksjonIModal
-                  kort={aktivtKort}
                   r={refleksjoner[aktivtKort.id]}
-                  onLagre={(r) => setRefleksjoner((prev) => ({ ...prev, [aktivtKort.id]: r }))}
+                  onSvar={() => { setRefKort(aktivtKort); lukkAktivitet(); }}
                   onSeAlle={() => gaTil("/minaktivitetsplan/refleksjoner")}
                 />
               ) : undefined
             }
           />
         )}
+      {refKort && (
+        <RefleksjonModal
+          kort={refKort}
+          startVerdi={refleksjoner[refKort.id]}
+          onLagre={(r) => {
+            setRefleksjoner((prev) => ({ ...prev, [refKort.id]: r }));
+            setRefKort(null);
+          }}
+          onClose={() => setRefKort(null)}
+        />
+      )}
       <AvtaltInfoModal open={avtaltInfo} onClose={() => setAvtaltInfo(false)} />
       <MoteModaler state={moteModal} setState={setMoteModal} kort={kort} setKort={setKort} perspektiv="bruker" brukerNavn="Bruker" />
       <IjobbModaler state={ijobbModal} setState={setIjobbModal} kort={kort} setKort={setKort} perspektiv="bruker" />

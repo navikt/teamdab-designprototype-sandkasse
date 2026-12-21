@@ -8,7 +8,7 @@ import { AktivitetDetaljerModal } from "@/components/aktivitetsplan/visning/Akti
 import { useAktivitetsKort } from "@/components/aktivitetsplan/useAktivitetsKort";
 import { AktivitetsKort } from "@/components/aktivitetsplan/types";
 import { AvtaltInfoModal, SoknadKravKort } from "@/spor/framtid2/Framtid2Deler";
-import { RefleksjonIModal } from "@/spor/framtid2/RefleksjonDeler";
+import { RefleksjonIModal, RefleksjonModal } from "@/spor/framtid2/RefleksjonDeler";
 import { reflekterbare, useRefleksjoner } from "@/spor/framtid2/refleksjoner";
 import { useDemoRouter } from "@/demo/useOppsett";
 import { Framtid2Underside, useErVeileder } from "@/spor/framtid2/Framtid2Underside";
@@ -30,6 +30,7 @@ function Innhold() {
   const erVeileder = useErVeileder();
   const { refleksjoner, setRefleksjoner } = useRefleksjoner();
   const router = useDemoRouter();
+  const [refKort, setRefKort] = useState<AktivitetsKort | null>(null);
   const [tittel, setTittel] = useState("");
   const [feil, setFeil] = useState<string>();
   const [nettopp, setNettopp] = useState(false);
@@ -110,13 +111,23 @@ function Innhold() {
           ekstra={
             !erVeileder && reflekterbare([aktivt]).length > 0 ? (
               <RefleksjonIModal
-                kort={aktivt}
                 r={refleksjoner[aktivt.id]}
-                onLagre={(r) => setRefleksjoner((prev) => ({ ...prev, [aktivt.id]: r }))}
+                onSvar={() => { setRefKort(aktivt); setAktivt(null); }}
                 onSeAlle={() => router.push("/minaktivitetsplan/refleksjoner")}
               />
             ) : undefined
           }
+        />
+      )}
+      {refKort && (
+        <RefleksjonModal
+          kort={refKort}
+          startVerdi={refleksjoner[refKort.id]}
+          onLagre={(r) => {
+            setRefleksjoner((prev) => ({ ...prev, [refKort.id]: r }));
+            setRefKort(null);
+          }}
+          onClose={() => setRefKort(null)}
         />
       )}
       <AvtaltInfoModal open={avtaltInfo} onClose={() => setAvtaltInfo(false)} />

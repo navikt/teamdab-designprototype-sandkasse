@@ -80,17 +80,16 @@ export function RefleksjonModal({ kort, startVerdi, onLagre, onClose }: { kort: 
 }
 
 
-export function RefleksjonIModal({ kort, r, onLagre, onSeAlle }: { kort: AktivitetsKort; r?: Refleksjon; onLagre: (r: Refleksjon) => void; onSeAlle: () => void }) {
-  const [apen, setApen] = useState(false);
+// Åpner ikke en modal selv: modaler skal ikke nøstes, så siden lukker detaljmodalen og viser skjemaet.
+export function RefleksjonIModal({ r, onSvar, onSeAlle }: { r?: Refleksjon; onSvar: () => void; onSeAlle: () => void }) {
   return (
     <section className="mt-6 border-t border-ax-border-neutral-subtle pt-4 flex flex-col gap-3" aria-label="Refleksjon">
       <Detail as="p" className="uppercase text-ax-text-neutral">Refleksjon</Detail>
       {r ? <Svar r={r} /> : <BodyShort>Hvordan gikk det? Tre korte spørsmål som hjelper deg å justere kursen.</BodyShort>}
       <div className="flex flex-wrap gap-2">
-        <Button variant={r ? "tertiary" : "secondary"} size="small" onClick={() => setApen(true)}>{r ? "Endre svar" : "Svar på refleksjon"}</Button>
+        <Button variant={r ? "tertiary" : "secondary"} size="small" onClick={onSvar}>{r ? "Endre svar" : "Svar på refleksjon"}</Button>
         <Button variant="tertiary" size="small" onClick={onSeAlle}>Se alle refleksjoner</Button>
       </div>
-      {apen && <RefleksjonModal kort={kort} startVerdi={r} onLagre={(n) => { onLagre(n); setApen(false); }} onClose={() => setApen(false)} />}
     </section>
   );
 }
