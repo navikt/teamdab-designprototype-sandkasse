@@ -3,7 +3,7 @@ import { SPOR, SPOR_IDER, Scenario, SporId } from "@/spor/spor";
 // Demo-oppsettet er et utvalg av URL-parametere. URL-en er sannheten: den som kopierer adresselinjen
 // deler oppsettet. Flyt (veileder/bruker) bestemmes av ruten, ikke av en parameter.
 //
-//   spor=naavaerende|framtid     scenario=<id fra spor.ts>
+//   spor=naavaerende|framtid|framtid2     scenario=<id fra spor.ts>
 //   forslag=varsel               delmalVarsel=1        (innstillinger, kun framtid)
 //   demo=av                      skjuler demo-trekanten (brukertest)
 //   nullstill=1                  nullstiller lagret data for oppsettet ved oppstart, fjernes fra URL-en
@@ -86,7 +86,7 @@ export function flytFraSti(sti: string): Flyt {
 
 export const LAGRING_PREFIKS = "proto:v1:";
 
-export type LagretDel = "kort" | "mal" | "onboarding" | "visning";
+export type LagretDel = "kort" | "mal" | "onboarding" | "visning" | "refleksjoner";
 
 export function lagringsPrefiks(spor: SporId, scenario: string): string {
   return `${LAGRING_PREFIKS}${spor}:${scenario}:`;

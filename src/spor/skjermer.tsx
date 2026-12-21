@@ -5,6 +5,7 @@ import { SporId } from "./spor";
 import { NaavaerendeAktivitetsplan } from "./naavaerende/NaavaerendeAktivitetsplan";
 import { NaavaerendeBrukerSide } from "./naavaerende/NaavaerendeBrukerSide";
 import { FramtidBrukerSide, FramtidVeilederAktivitetsplan } from "./framtid/FramtidSkjermer";
+import { Framtid2BrukerSide } from "./framtid2/Framtid2BrukerSide";
 
 export interface SporSkjermer {
   // Aktivitetsplanen inne i veilederens personprofil.
@@ -21,5 +22,9 @@ export const SKJERMER: Record<SporId, SporSkjermer> = {
   framtid: {
     VeilederAktivitetsplan: FramtidVeilederAktivitetsplan,
     BrukerSide: FramtidBrukerSide,
+  },
+  framtid2: {
+    VeilederAktivitetsplan: () => <Framtid2BrukerSide somVeileder={false} embedded />,
+    BrukerSide: Framtid2BrukerSide,
   },
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { ChatElipsisIcon, PencilIcon } from "@navikt/aksel-icons";
 import { Button, Checkbox, Heading, Link, Modal, Select } from "@navikt/ds-react";
 import { AktivitetsKort, AktivitetStatus, DELMAL_KOLONNER } from "../types";
@@ -20,6 +20,7 @@ interface Props {
   // Kontrollert utenfra (URL) når tilgjengelig, ellers styrt internt.
   redigerModus?: boolean;
   onEndreRedigerModus?: (redigerModus: boolean) => void;
+  ekstra?: ReactNode;
 }
 
 const SOKNADSSTATUS_LABEL: Record<string, string> = {
@@ -54,6 +55,7 @@ export function AktivitetDetaljerModal({
   onOppdater,
   redigerModus: redigerModusProp,
   onEndreRedigerModus,
+  ekstra,
 }: Props) {
   const [redigerApenInternt, setRedigerApenInternt] = useState(false);
   const redigerApen = redigerModusProp ?? redigerApenInternt;
@@ -157,6 +159,7 @@ export function AktivitetDetaljerModal({
             </Checkbox>
           )}
         </div>
+        {ekstra}
       </Modal.Body>
     </Modal>
   );

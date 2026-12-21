@@ -13,9 +13,11 @@ interface ForslagSeksjonProps {
   onGodta: (id: string) => void;
   onAvsla: (id: string) => void;
   onKortKlikk: (kort: AktivitetsKort) => void;
+  // Veileder venter på brukerens svar og kan bare trekke forslaget tilbake.
+  onTrekkTilbake?: (id: string) => void;
 }
 
-export function ForslagSeksjon({ forslag, visning, onGodta, onAvsla, onKortKlikk }: ForslagSeksjonProps) {
+export function ForslagSeksjon({ forslag, visning, onGodta, onAvsla, onKortKlikk, onTrekkTilbake }: ForslagSeksjonProps) {
   const [open, setOpen] = useState(false);
 
   if (forslag.length === 0) return null;
@@ -33,10 +35,17 @@ export function ForslagSeksjon({ forslag, visning, onGodta, onAvsla, onKortKlikk
                 Detaljer
               </Link>
             </div>
-            <div className="flex gap-2 shrink-0">
-              <Button variant="primary" size="xsmall" onClick={() => onGodta(k.id)}>Godta</Button>
-              <Button variant="secondary" size="xsmall" onClick={() => onAvsla(k.id)}>Avslå</Button>
-            </div>
+            {onTrekkTilbake ? (
+              <div className="flex items-center gap-3 shrink-0">
+                <Detail className="text-ax-text-neutral-subtle">Venter på bruker</Detail>
+                <Button variant="secondary" size="xsmall" onClick={() => onTrekkTilbake(k.id)}>Trekk tilbake</Button>
+              </div>
+            ) : (
+              <div className="flex gap-2 shrink-0">
+                <Button variant="primary" size="xsmall" onClick={() => onGodta(k.id)}>Godta</Button>
+                <Button variant="secondary" size="xsmall" onClick={() => onAvsla(k.id)}>Avslå</Button>
+              </div>
+            )}
           </div>
         ))}
       </section>

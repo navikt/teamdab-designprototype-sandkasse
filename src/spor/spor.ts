@@ -1,3 +1,4 @@
+import { lagFramtid2Kort } from "@/spor/framtid2/testdata";
 import { AktivitetsKort } from "@/components/aktivitetsplan/types";
 import { lagInitialKort } from "@/components/aktivitetsplan/initialData";
 import { TimeplanAktivitet, testdataUngeTimeplan } from "@/components/bruker/testdata-unge/timeplanTestdata";
@@ -6,7 +7,7 @@ import { TimeplanAktivitet, testdataUngeTimeplan } from "@/components/bruker/tes
 // kan bruke den. Skjermene for hvert spor ligger i src/spor/skjermer.ts.
 // Legg til et nytt spor eller scenario her, og se AGENTS.md for resten av sjekklisten.
 
-export type SporId = "naavaerende" | "framtid";
+export type SporId = "naavaerende" | "framtid" | "framtid2";
 
 export interface Scenario {
   id: string;
@@ -88,6 +89,32 @@ export const SPOR: Record<SporId, Spor> = {
         startMedOnboarding: false,
         startVisning: "kalender",
         timeplan: testdataUngeTimeplan,
+      },
+    ],
+  },
+  framtid2: {
+    id: "framtid2",
+    label: "Framtid 2",
+    beskrivelse: "Framtid bygget om etter tid og status: Nå, Pågår og Kommende, med tydelig «Avtalt med Nav», jobbsøknader samlet på egen side og refleksjoner over jobbsøkingen.",
+    harInnstillinger: false,
+    scenarioer: [
+      {
+        id: "aktiviteter",
+        label: "Plan med aktiviteter",
+        beskrivelse: "Aktiviteter, avtale om å søke jobber og noen søknader.",
+        lagKort: lagFramtid2Kort,
+        startMedOnboarding: false,
+        startVisning: "liste",
+        timeplan: [],
+      },
+      {
+        id: "tom",
+        label: "Tom plan",
+        beskrivelse: "Ingen aktiviteter.",
+        lagKort: () => [],
+        startMedOnboarding: false,
+        startVisning: "liste",
+        timeplan: [],
       },
     ],
   },

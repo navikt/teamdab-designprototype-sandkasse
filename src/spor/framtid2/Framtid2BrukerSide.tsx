@@ -1,0 +1,259 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { BodyShort, Heading, Link, LinkCard } from "@navikt/ds-react";
+import { DekoratorHeader } from "@/components/dekorator-lookalike/DekoratorHeader";
+import { SomVeilederBanner } from "@/components/SomVeilederBanner";
+import { MalLinje } from "@/components/bruker/MalLinje";
+import { ForslagSeksjon } from "@/components/bruker/ForslagSeksjon";
+import { useMal } from "@/components/bruker/mal/useMal";
+import { erSnart } from "@/components/bruker/sortering";
+import { LeggTilAktivitetMeny } from "@/components/aktivitetsplan/mote/LeggTilAktivitetMeny";
+import { MoteModaler, MoteModalState } from "@/components/aktivitetsplan/mote/MoteModaler";
+import { IjobbModaler, IjobbModalState } from "@/components/aktivitetsplan/ijobb/IjobbModaler";
+import { SamtalereferatModal } from "@/components/aktivitetsplan/samtalereferat/SamtalereferatModal";
+import { AktivitetDetaljerModal } from "@/components/aktivitetsplan/visning/AktivitetDetaljerModal";
+import { AktivitetsKortCard } from "@/components/aktivitetsplan/AktivitetsKortCard";
+import { useAktivitetsKort } from "@/components/aktivitetsplan/useAktivitetsKort";
+import { AktivitetsKort, AktivitetStatus } from "@/components/aktivitetsplan/types";
+import { medRetur, trygtRetur } from "@/demo/retur";
+import { useDemoRouter } from "@/demo/useOppsett";
+import { AvtaltInfoModal, RefleksjonsPaminnelse, Seksjon, SoknadKravKort, VeilederHint } from "./Framtid2Deler";
+import { inndel, soknaderSisteUke } from "./inndeling";
+import { RefleksjonIModal } from "./RefleksjonDeler";
+import { lagHint, reflekterbare, sorterUbesvarte, ubesvarte, useRefleksjoner } from "./refleksjoner";
+
+export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeileder: boolean; embedded?: boolean }) {
+  const router = useRouter();
+  const demoRouter = useDemoRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [kort, setKort] = useAktivitetsKort();
+  const [avtaltInfo, setAvtaltInfo] = useState(false);
+  const [moteModal, setMoteModal] = useState<MoteModalState>(null);
+  const [ijobbModal, setIjobbModal] = useState<IjobbModalState>(null);
+  const { refleksjoner, setRefleksjoner } = useRefleksjoner();
+  const venter = useMemo(() => sorterUbesvarte(ubesvarte(kort, refleksjoner)), [kort, refleksjoner]);
+  const hint = useMemo(() => lagHint(kort, refleksjoner), [kort, refleksjoner]);
+  const mal = useMal(kort);
+
+  const { naa, pagar, kommende } = useMemo(() => inndel(kort), [kort]);
+  const forslag = kort.filter((k) => k.kolonne === "forslag");
+  const harSoknadskrav = kort.some((k) => k.type === "Jobbsøking" && k.tags.includes("avtalt-med-nav") && k.kolonne !== "fullfort");
+  const antallSoknader = soknaderSisteUke(kort).length;
+  const erTom = naa.length + pagar.length + kommende.length === 0 && !harSoknadskrav;
+
+  const aktivitetId = searchParams.get("aktivitetId");
+  const redigerModus = searchParams.get("rediger") === "1";
+  const aktivtKort = kort.find((k) => k.id === aktivitetId) ?? null;
+
+  const navigerMedParams = (endringer: Record<string, string | null>) => {
+    const nye = new URLSearchParams(searchParams.toString());
+    for (const [navn, verdi] of Object.entries(endringer)) {
+      if (verdi === null) nye.delete(navn);
+      else nye.set(navn, verdi);
+    }
+    const qs = nye.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
+  const lukkAktivitet = () => navigerMedParams({ aktivitetId: null, rediger: null });
+
+  const underside = (href: string) => {
+    if (embedded) {
+      const r = new URLSearchParams(searchParams.toString());
+      r.delete("aktivitetId");
+      r.delete("rediger");
+      return medRetur(href, `${pathname}?${r.toString()}`);
+    }
+    const retur = trygtRetur(searchParams.get("retur"));
+    return somVeileder && retur ? medRetur(href, retur, true) : href;
+  };
+  const gaTil = (href: string) => demoRouter.push(underside(href));
+
+  const oppdaterKolonne = (id: string, kolonne: AktivitetsKort["kolonne"]) =>
+    setKort((prev) => prev.map((k) => (k.id === id ? { ...k, kolonne } : k)));
+
+  const handleKlikk = (k: AktivitetsKort) => {
+    if (k.type === "Møte med Nav") setMoteModal({ type: "detaljer", id: k.id });
+    else if (k.type === "Jobb jeg har nå") setIjobbModal({ type: "detaljer", id: k.id });
+    else navigerMedParams({ aktivitetId: k.id, rediger: null });
+  };
+
+  const status = (k: AktivitetsKort): AktivitetStatus =>
+    k.kolonne === "fullfort" ? "fullfort" : k.kolonne === "avbrutt" ? "avbrutt" : "aktiv";
+
+  const endreStatus = (id: string, s: AktivitetStatus) => {
+    oppdaterKolonne(id, s === "aktiv" ? "gjennomforer" : s);
+    if (s === "avbrutt") mal.fjernDelmalForAktivitet(id);
+    lukkAktivitet();
+  };
+
+  const liste = (liste: AktivitetsKort[]) => (
+    <div className="flex flex-col gap-4">
+      {liste.map((k) => (
+        <AktivitetsKortCard
+          key={k.id}
+          kort={k}
+          onKlikk={handleKlikk}
+          visSnart={erSnart(k)}
+          onAvtaltKlikk={() => setAvtaltInfo(true)}
+          visning="romslig"
+        />
+      ))}
+    </div>
+  );
+
+  return (
+    <div className={`flex flex-col overflow-x-clip ${embedded ? "" : "min-h-screen"}`}>
+      {!embedded && <DekoratorHeader />}
+      {somVeileder && <SomVeilederBanner />}
+      <main className="flex-1 w-full bg-ax-bg-default">
+        <div className={`max-w-4xl mx-auto px-6 ${embedded ? "pt-12" : "pt-6"} pb-[25px] flex flex-col gap-4`}>
+          <Heading size="large" level="1">Aktivitetsplan</Heading>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-lg">
+            <Link href="#" onClick={(e) => { e.preventDefault(); gaTil("/minaktivitetsplan/arkiv"); }}>Arkiv</Link>
+            <Link href="#" onClick={(e) => { e.preventDefault(); gaTil("/minaktivitetsplan/arkiv?type=Samtalereferat"); }}>Samtalereferater</Link>
+            <Link href="#">Dialog med veileder</Link>
+            <Link href="#">Hva er aktivitetsplanen?</Link>
+          </div>
+          <MalLinje
+            hovedmal={mal.hovedmal}
+            onSettHovedmal={mal.setHovedmal}
+            delmal={mal.delmal}
+            aktiviteter={kort}
+            erAktivitetDelmal={mal.erAktivitetDelmal}
+            onLeggTilDelmalFraAktivitet={mal.leggTilDelmalFraAktivitet}
+            onLeggTilFritekstDelmal={mal.leggTilFritekstDelmal}
+            onSettFritekstOppnadd={mal.settFritekstOppnadd}
+            onFjernDelmal={mal.fjernDelmal}
+            onFlyttDelmal={mal.flyttDelmal}
+            visIngenDelmalVarsel={false}
+            onSkjulIngenDelmalVarsel={() => {}}
+          />
+        </div>
+
+        <div className="w-screen relative left-1/2 -translate-x-1/2 bg-[var(--ax-bg-accent-soft)]">
+          <div className="sticky top-0 z-40 bg-[var(--ax-bg-accent-soft)]">
+            <div className="max-w-4xl mx-auto px-6 pt-6 pb-3">
+              <LeggTilAktivitetMeny
+                onVelgMote={() => setMoteModal({ type: "opprett" })}
+                onVelgIjobb={() => setIjobbModal({ type: "opprett" })}
+              />
+            </div>
+          </div>
+
+          <div className="max-w-4xl mx-auto px-6 pb-10 flex flex-col gap-8">
+            <ForslagSeksjon
+              forslag={forslag}
+              visning="liste"
+              onGodta={(id) => oppdaterKolonne(id, "planlegger")}
+              onAvsla={(id) => oppdaterKolonne(id, "avbrutt")}
+              onTrekkTilbake={embedded ? (id) => setKort((prev) => prev.filter((k) => k.id !== id)) : undefined}
+              onKortKlikk={handleKlikk}
+            />
+
+            {erTom && (
+              <BodyShort>Du har ingen aktiviteter ennå. Trykk «Legg til aktivitet» for å komme i gang.</BodyShort>
+            )}
+
+            {(naa.length > 0 || harSoknadskrav) && (
+              <Seksjon tittel="Nå" beskrivelse="Det som skjer de nærmeste dagene.">
+                <div className="flex flex-col gap-4">
+                  {liste(naa)}
+                  {harSoknadskrav && (
+                    <SoknadKravKort
+                      kort={kort}
+                      onAvtaltKlikk={() => setAvtaltInfo(true)}
+                      onApne={() => gaTil("/minaktivitetsplan/soknader")}
+                      lenketekst={embedded ? "Se søknader" : undefined}
+                    />
+                  )}
+                </div>
+              </Seksjon>
+            )}
+
+            {!embedded && venter.length > 0 && (
+              <RefleksjonsPaminnelse
+                kort={venter[0]}
+                onApne={() => gaTil("/minaktivitetsplan/refleksjoner")}
+              />
+            )}
+
+            {pagar.length > 0 && (
+              <Seksjon tittel="Pågår" beskrivelse="Det du holder på med over tid.">
+                {liste(pagar)}
+              </Seksjon>
+            )}
+
+            {kommende.length > 0 && (
+              <Seksjon tittel="Kommende" beskrivelse="Det du har planlagt lenger frem.">
+                {liste(kommende)}
+              </Seksjon>
+            )}
+
+            {embedded && hint.length > 0 && <VeilederHint hint={hint} />}
+
+            <Seksjon tittel="Samlet">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <LinkCard>
+                  <LinkCard.Title as="h3">
+                    <LinkCard.Anchor href={demoRouter.href(underside("/minaktivitetsplan/soknader"))}>Jobbsøknader</LinkCard.Anchor>
+                  </LinkCard.Title>
+                  <LinkCard.Description>
+                    {antallSoknader} sendt siste 7 dager. Se alle søknadene dine på ett sted.
+                  </LinkCard.Description>
+                </LinkCard>
+                <LinkCard>
+                  <LinkCard.Title as="h3">
+                    <LinkCard.Anchor href={demoRouter.href(underside("/minaktivitetsplan/refleksjoner"))}>Refleksjoner</LinkCard.Anchor>
+                  </LinkCard.Title>
+                  <LinkCard.Description>
+                    {embedded
+                      ? `${Object.keys(refleksjoner).length} besvart. ${venter.length} venter på bruker.`
+                      : venter.length === 0
+                        ? "Du har svart på alt. Takk."
+                        : `${venter.length} ${venter.length === 1 ? "søknad" : "søknader"} du kan tenke gjennom.`}
+                  </LinkCard.Description>
+                </LinkCard>
+              </div>
+            </Seksjon>
+          </div>
+        </div>
+      </main>
+
+      {aktivtKort?.samtalereferatData && (
+        <SamtalereferatModal kort={aktivtKort} perspektiv="bruker" onClose={lukkAktivitet} />
+      )}
+      {aktivtKort &&
+        !aktivtKort.samtalereferatData &&
+        aktivtKort.type !== "Møte med Nav" &&
+        aktivtKort.type !== "Jobb jeg har nå" && (
+          <AktivitetDetaljerModal
+            kort={aktivtKort}
+            onClose={lukkAktivitet}
+            erDelmal={mal.erAktivitetDelmal(aktivtKort.id)}
+            onEndreDelmal={(e) => (e ? mal.leggTilDelmalFraAktivitet(aktivtKort.id) : mal.fjernDelmalForAktivitet(aktivtKort.id))}
+            status={aktivtKort.kolonne === "forslag" ? undefined : status(aktivtKort)}
+            onEndreStatus={aktivtKort.kolonne === "forslag" ? undefined : (s) => endreStatus(aktivtKort.id, s)}
+            onOppdater={(ny) => setKort((prev) => prev.map((k) => (k.id === ny.id ? ny : k)))}
+            redigerModus={redigerModus}
+            onEndreRedigerModus={(v) => navigerMedParams({ rediger: v ? "1" : null })}
+            ekstra={
+              !embedded && reflekterbare([aktivtKort]).length > 0 ? (
+                <RefleksjonIModal
+                  kort={aktivtKort}
+                  r={refleksjoner[aktivtKort.id]}
+                  onLagre={(r) => setRefleksjoner((prev) => ({ ...prev, [aktivtKort.id]: r }))}
+                  onSeAlle={() => gaTil("/minaktivitetsplan/refleksjoner")}
+                />
+              ) : undefined
+            }
+          />
+        )}
+      <AvtaltInfoModal open={avtaltInfo} onClose={() => setAvtaltInfo(false)} />
+      <MoteModaler state={moteModal} setState={setMoteModal} kort={kort} setKort={setKort} perspektiv="bruker" brukerNavn="Bruker" />
+      <IjobbModaler state={ijobbModal} setState={setIjobbModal} kort={kort} setKort={setKort} perspektiv="bruker" />
+    </div>
+  );
+}
