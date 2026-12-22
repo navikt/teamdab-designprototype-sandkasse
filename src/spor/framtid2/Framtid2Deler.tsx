@@ -89,7 +89,8 @@ export function RefleksjonsRad({ kort, onSvar }: { kort: AktivitetsKort; onSvar:
     <div className="border border-ax-border-neutral-subtle rounded-xl shadow-sm bg-ax-bg-default px-3 py-2 flex items-center justify-between gap-4">
       <div className="flex flex-col gap-1">
         <Detail className="text-ax-text-neutral">REFLEKSJON</Detail>
-        <Heading level="3" size="xsmall">Hvordan gikk det med {kort.title}?</Heading>
+        <Heading level="3" size="xsmall">Hvordan gikk det med søknaden din?</Heading>
+        <BodyShort size="small">{kort.title}</BodyShort>
       </div>
       <Button variant="primary" size="xsmall" className="shrink-0" onClick={onSvar}>Svar</Button>
     </div>
@@ -103,7 +104,6 @@ export function TrengerDinVurdering({ antall, children }: { antall: number; chil
         <Heading level="2" size="small" id="trenger-vurdering">Trenger din vurdering</Heading>
         <Tag size="xsmall" variant="warning-moderate" data-color="warning">{antall} {antall === 1 ? "ny" : "nye"}</Tag>
       </div>
-      <BodyShort size="small">Noe nytt har dukket opp, og vi trenger svaret ditt.</BodyShort>
       {children}
     </section>
   );
