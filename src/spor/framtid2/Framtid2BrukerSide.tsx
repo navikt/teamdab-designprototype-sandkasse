@@ -176,10 +176,15 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
               <BodyShort>Du har ingen aktiviteter ennå. Trykk «Legg til aktivitet» for å komme i gang.</BodyShort>
             )}
 
-            {(naa.length > 0 || harSoknadskrav) && (
-              <Seksjon tittel="Nå" beskrivelse="Det som skjer de nærmeste dagene.">
+            {naa.length > 0 && (
+              <Seksjon tittel="De nærmeste dagene">
+                {liste(naa)}
+              </Seksjon>
+            )}
+
+            {(pagar.length > 0 || harSoknadskrav) && (
+              <Seksjon tittel="Aktiviteter over tid">
                 <div className="flex flex-col gap-4">
-                  {liste(naa)}
                   {harSoknadskrav && (
                     <SoknadKravKort
                       kort={kort}
@@ -188,18 +193,13 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
                       lenketekst={embedded ? "Se søknader" : undefined}
                     />
                   )}
+                  {pagar.length > 0 && liste(pagar)}
                 </div>
               </Seksjon>
             )}
 
-            {pagar.length > 0 && (
-              <Seksjon tittel="Pågår" beskrivelse="Det du holder på med over tid.">
-                {liste(pagar)}
-              </Seksjon>
-            )}
-
             {kommende.length > 0 && (
-              <Seksjon tittel="Kommende" beskrivelse="Det du har planlagt lenger frem.">
+              <Seksjon tittel="Senere">
                 {liste(kommende)}
               </Seksjon>
             )}

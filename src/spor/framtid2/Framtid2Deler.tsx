@@ -59,8 +59,8 @@ export function SoknadKravKort({
       />
       <BodyShort id="krav-status">
         {oppfylt
-          ? `Bra jobbet! Du har søkt på ${antall} jobber siste 7 dager.`
-          : `${antall} av ${krav} siste 7 dager.`}
+          ? `Bra jobbet! Du har søkt på ${antall} jobber de siste 7 dagene.`
+          : `${antall} av ${krav} søknader de siste 7 dagene.`}
       </BodyShort>
       {onApne && (
         <Link href="#" onClick={(e) => { e.preventDefault(); onApne(); }} className="self-start">
@@ -71,13 +71,10 @@ export function SoknadKravKort({
   );
 }
 
-export function Seksjon({ tittel, beskrivelse, children }: { tittel: string; beskrivelse?: string; children: ReactNode }) {
+export function Seksjon({ tittel, children }: { tittel: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 pt-2" aria-label={tittel}>
-      <div>
-        <Heading level="2" size="medium">{tittel}</Heading>
-        {beskrivelse && <BodyShort className="text-ax-text-neutral-subtle">{beskrivelse}</BodyShort>}
-      </div>
+      <Heading level="2" size="medium">{tittel}</Heading>
       {children}
     </section>
   );
