@@ -22,7 +22,7 @@ import { useDemoRouter } from "@/demo/useOppsett";
 import { AvtaltInfoModal, RefleksjonsRad, Seksjon, SoknadKravKort, TrengerDinVurdering, VeilederHint } from "./Framtid2Deler";
 import { inndel, soknaderSisteUke } from "./inndeling";
 import { RefleksjonIModal, RefleksjonModal } from "./RefleksjonDeler";
-import { lagHint, reflekterbare, sorterUbesvarte, ubesvarte, useRefleksjoner } from "./refleksjoner";
+import { lagHint, reflekterbare, skalSpørres, sorterUbesvarte, ubesvarte, useRefleksjoner } from "./refleksjoner";
 
 export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeileder: boolean; embedded?: boolean }) {
   const router = useRouter();
@@ -36,6 +36,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
   const [ijobbModal, setIjobbModal] = useState<IjobbModalState>(null);
   const { refleksjoner, setRefleksjoner } = useRefleksjoner();
   const venter = useMemo(() => sorterUbesvarte(ubesvarte(kort, refleksjoner)), [kort, refleksjoner]);
+  const sporsmal = useMemo(() => venter.filter((k) => skalSpørres(k)), [venter]);
   const hint = useMemo(() => lagHint(kort, refleksjoner), [kort, refleksjoner]);
   const mal = useMal(kort);
 
@@ -155,8 +156,8 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
                 onKortKlikk={handleKlikk}
               />
             ) : (
-              forslag.length + venter.length > 0 && (
-                <TrengerDinVurdering antall={forslag.length + (venter.length > 0 ? 1 : 0)}>
+              forslag.length + sporsmal.length > 0 && (
+                <TrengerDinVurdering antall={forslag.length + sporsmal.length}>
                   <ForslagSeksjon
                     forslag={forslag}
                     visning="liste"
@@ -164,9 +165,9 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
                     onAvsla={(id) => oppdaterKolonne(id, "avbrutt")}
                     onKortKlikk={handleKlikk}
                   />
-                  {venter.length > 0 && (
-                    <RefleksjonsRad kort={venter[0]} flere={venter.length - 1} onSvar={() => setRefKort(venter[0])} />
-                  )}
+                  {sporsmal.map((k) => (
+                    <RefleksjonsRad key={k.id} kort={k} onSvar={() => setRefKort(k)} />
+                  ))}
                 </TrengerDinVurdering>
               )
             )}

@@ -10,6 +10,14 @@ function isoDagerSiden(dager: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+const MAANEDER = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
+
+function fristTekst(dagerSiden: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - dagerSiden);
+  return `${d.getDate()}. ${MAANEDER[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 // Bygger på Framtids testdata. Møter med Nav merkes som avtalt, og jobbsøknadene og avtalen
 // om å søke jobber legges til, slik at undersiden «Jobbsøknader» har noe å vise.
 export function lagFramtid2Kort(): AktivitetsKort[] {
@@ -37,7 +45,7 @@ export function lagFramtid2Kort(): AktivitetsKort[] {
       startDato: isoDagerSiden(1),
       tags: ["sendt-soknad"],
       arbeidsgiver: "Arbeidsgiver",
-      frist: "Ingen frist",
+      frist: fristTekst(10),
     },
     {
       id: "f2-s2",
@@ -47,6 +55,7 @@ export function lagFramtid2Kort(): AktivitetsKort[] {
       startDato: isoDagerSiden(3),
       tags: ["skal-pa-intervju"],
       arbeidsgiver: "Arbeidsgiver",
+      frist: fristTekst(9),
     },
     {
       id: "f2-s3",

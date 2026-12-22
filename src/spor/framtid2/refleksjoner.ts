@@ -77,6 +77,22 @@ export function ubesvarte(kort: AktivitetsKort[], r: Refleksjoner): AktivitetsKo
   return reflekterbare(kort).filter((k) => !r[k.id]);
 }
 
+const MAANEDER = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
+
+function fristDato(frist?: string): Date | null {
+  const m = frist?.match(/^(\d{1,2})\. (\w{3}) (\d{4})$/);
+  if (!m) return null;
+  const mnd = MAANEDER.indexOf(m[2]);
+  return mnd < 0 ? null : new Date(Number(m[3]), mnd, Number(m[1]));
+}
+
+// Brukeren spørres når et avslag er kommet, eller når søknadsfristen er passert med mer enn en uke.
+export function skalSpørres(k: AktivitetsKort, idag = new Date()): boolean {
+  if (erAvslag(k)) return true;
+  const frist = fristDato(k.frist);
+  return !!frist && (idag.getTime() - frist.getTime()) / 86_400_000 > 7;
+}
+
 // Avslag er der det er mest å lære, så de kommer først.
 export function sorterUbesvarte(liste: AktivitetsKort[]): AktivitetsKort[] {
   return [...liste].sort((a, b) => Number(erAvslag(b)) - Number(erAvslag(a)));
