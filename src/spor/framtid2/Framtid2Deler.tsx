@@ -83,14 +83,30 @@ export function Seksjon({ tittel, beskrivelse, children }: { tittel: string; bes
   );
 }
 
-export function RefleksjonsPaminnelse({ kort, onApne }: { kort: AktivitetsKort; onApne: () => void }) {
+// Samme utforming som forslagsradene, siden begge er noe nytt som venter på brukerens svar.
+export function RefleksjonsRad({ kort, flere, onSvar }: { kort: AktivitetsKort; flere: number; onSvar: () => void }) {
   return (
-    <div className="rounded-xl bg-ax-bg-default shadow-sm p-5 flex flex-col gap-2 border-l-4 border-ax-border-accent">
-      <Detail as="p" className="uppercase text-ax-text-neutral">Refleksjon</Detail>
-      <Heading level="3" size="small">Hvordan gikk det med {kort.title}?</Heading>
-      <BodyShort>Tre korte spørsmål. Svarene hjelper deg og veilederen din å justere kursen tidlig.</BodyShort>
-      <Button variant="secondary" size="small" onClick={onApne} className="self-start">Tenk gjennom det</Button>
+    <div className="border border-ax-border-neutral-subtle rounded-xl shadow-sm bg-ax-bg-default px-3 py-2 flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <Detail className="text-ax-text-neutral">REFLEKSJON</Detail>
+        <Heading level="3" size="xsmall">Hvordan gikk det med {kort.title}?</Heading>
+        {flere > 0 && <BodyShort size="small">{flere === 1 ? "1 søknad til venter" : `${flere} søknader til venter`}.</BodyShort>}
+      </div>
+      <Button variant="primary" size="xsmall" className="shrink-0" onClick={onSvar}>Svar</Button>
     </div>
+  );
+}
+
+export function TrengerDinVurdering({ antall, children }: { antall: number; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="trenger-vurdering" className="rounded-2xl border-2 border-ax-border-warning bg-ax-bg-warning-soft p-4 flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <Heading level="2" size="small" id="trenger-vurdering">Trenger din vurdering</Heading>
+        <Tag size="xsmall" variant="warning-moderate" data-color="warning">{antall} {antall === 1 ? "ny" : "nye"}</Tag>
+      </div>
+      <BodyShort size="small">Noe nytt har dukket opp, og vi trenger svaret ditt.</BodyShort>
+      {children}
+    </section>
   );
 }
 

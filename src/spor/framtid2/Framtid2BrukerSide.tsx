@@ -19,7 +19,7 @@ import { useAktivitetsKort } from "@/components/aktivitetsplan/useAktivitetsKort
 import { AktivitetsKort, AktivitetStatus } from "@/components/aktivitetsplan/types";
 import { medRetur, trygtRetur } from "@/demo/retur";
 import { useDemoRouter } from "@/demo/useOppsett";
-import { AvtaltInfoModal, RefleksjonsPaminnelse, Seksjon, SoknadKravKort, VeilederHint } from "./Framtid2Deler";
+import { AvtaltInfoModal, RefleksjonsRad, Seksjon, SoknadKravKort, TrengerDinVurdering, VeilederHint } from "./Framtid2Deler";
 import { inndel, soknaderSisteUke } from "./inndeling";
 import { RefleksjonIModal, RefleksjonModal } from "./RefleksjonDeler";
 import { lagHint, reflekterbare, sorterUbesvarte, ubesvarte, useRefleksjoner } from "./refleksjoner";
@@ -145,14 +145,31 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
           </div>
 
           <div className="max-w-4xl mx-auto px-6 pb-10 flex flex-col gap-8">
-            <ForslagSeksjon
-              forslag={forslag}
-              visning="liste"
-              onGodta={(id) => oppdaterKolonne(id, "planlegger")}
-              onAvsla={(id) => oppdaterKolonne(id, "avbrutt")}
-              onTrekkTilbake={embedded ? (id) => setKort((prev) => prev.filter((k) => k.id !== id)) : undefined}
-              onKortKlikk={handleKlikk}
-            />
+            {embedded ? (
+              <ForslagSeksjon
+                forslag={forslag}
+                visning="liste"
+                onGodta={() => {}}
+                onAvsla={() => {}}
+                onTrekkTilbake={(id) => setKort((prev) => prev.filter((k) => k.id !== id))}
+                onKortKlikk={handleKlikk}
+              />
+            ) : (
+              forslag.length + venter.length > 0 && (
+                <TrengerDinVurdering antall={forslag.length + (venter.length > 0 ? 1 : 0)}>
+                  <ForslagSeksjon
+                    forslag={forslag}
+                    visning="liste"
+                    onGodta={(id) => oppdaterKolonne(id, "planlegger")}
+                    onAvsla={(id) => oppdaterKolonne(id, "avbrutt")}
+                    onKortKlikk={handleKlikk}
+                  />
+                  {venter.length > 0 && (
+                    <RefleksjonsRad kort={venter[0]} flere={venter.length - 1} onSvar={() => setRefKort(venter[0])} />
+                  )}
+                </TrengerDinVurdering>
+              )
+            )}
 
             {erTom && (
               <BodyShort>Du har ingen aktiviteter ennå. Trykk «Legg til aktivitet» for å komme i gang.</BodyShort>
@@ -172,13 +189,6 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
                   )}
                 </div>
               </Seksjon>
-            )}
-
-            {!embedded && venter.length > 0 && (
-              <RefleksjonsPaminnelse
-                kort={venter[0]}
-                onApne={() => setRefKort(venter[0])}
-              />
             )}
 
             {pagar.length > 0 && (
