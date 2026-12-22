@@ -13,7 +13,7 @@ export function Svar({ r }: { r: Refleksjon }) {
     return (
       <dl className="m-0">
         <Detail as="dt" className="text-ax-text-neutral-subtle">Har du sendt søknad?</Detail>
-        <BodyShort as="dd" className="m-0">Nei, ikke ennå</BodyShort>
+        <BodyShort as="dd" className="m-0">Nei</BodyShort>
       </dl>
     );
   }
@@ -65,9 +65,9 @@ export function RefleksjonModal({ kort, startVerdi, onLagre, onClose }: { kort: 
         <BodyShort>Du velger selv hvor mye du svarer på. Veilederen din kan se svarene og bruker dem til å hjelpe deg.</BodyShort>
         <RadioGroup legend="Har du sendt søknad?" value={sendt ?? ""} onChange={(v: "ja" | "nei") => setSendt(v)}>
           <Radio value="ja">Ja</Radio>
-          <Radio value="nei">Nei, ikke ennå</Radio>
+          <Radio value="nei">Nei</Radio>
         </RadioGroup>
-        {sendt === "nei" && <BodyShort>Ingen stress. Du får spørsmålet igjen om du endrer svaret her når du har sendt den.</BodyShort>}
+        {sendt === "nei" && <BodyShort>Du trenger ikke svare på flere spørsmål her.</BodyShort>}
         {sendt === "ja" && (<>
         <RadioGroup legend="Fikk du intervju?" value={intervju ?? ""} onChange={(v: Intervju) => setIntervju(v)}>
           <Radio value="ja">Ja</Radio>
