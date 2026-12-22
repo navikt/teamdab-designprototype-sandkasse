@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@navikt/aksel-icons";
 import { Button, ToggleGroup } from "@navikt/ds-react";
-import { Timeplan, TimeplanVisning } from "./testdata-unge/Timeplan";
+import { KalenderAktivitet, Timeplan, TimeplanVisning } from "./testdata-unge/Timeplan";
 import { TimeplanAktivitet } from "./testdata-unge/timeplanTestdata";
 import { TimeplanAktivitetModal } from "./testdata-unge/TimeplanAktivitetModal";
 
@@ -21,7 +21,15 @@ function leggTilDager(dato: Date, dager: number): Date {
   return d;
 }
 
-export function MineAktiviteterKalender({ timeplan, sentrerPaaNaa = true }: { timeplan: TimeplanAktivitet[]; sentrerPaaNaa?: boolean }) {
+export function MineAktiviteterKalender({
+  timeplan,
+  sentrerPaaNaa = true,
+  onAktivitetKlikk,
+}: {
+  timeplan: KalenderAktivitet[];
+  sentrerPaaNaa?: boolean;
+  onAktivitetKlikk?: (id: string) => void;
+}) {
   const [valgtAktivitet, setValgtAktivitet] = useState<TimeplanAktivitet | null>(null);
   const [visning, setVisning] = useState<TimeplanVisning>("uke");
   const [valgtDag, setValgtDag] = useState(() => {
@@ -95,7 +103,10 @@ export function MineAktiviteterKalender({ timeplan, sentrerPaaNaa = true }: { ti
         visning={visning}
         valgtDag={valgtDag}
         sentrerPaaNaa={sentrerPaaNaa}
-        onAktivitetKlikk={setValgtAktivitet}
+        onAktivitetKlikk={(aktivitet) => {
+          if (onAktivitetKlikk) onAktivitetKlikk(aktivitet.id);
+          else if (!("datoFra" in aktivitet)) setValgtAktivitet(aktivitet);
+        }}
       />
       {valgtAktivitet && (
         <TimeplanAktivitetModal aktivitet={valgtAktivitet} onClose={() => setValgtAktivitet(null)} />

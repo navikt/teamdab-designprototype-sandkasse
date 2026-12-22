@@ -8,10 +8,17 @@ const UKEDAGER = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag",
 export type TimeplanVisning = "uke" | "dag";
 const FORSTE_TIME = 7;
 const SISTE_TIME = 23; // kalenderen slutter ved 23:00
-const TIMER = Array.from({ length: SISTE_TIME - FORSTE_TIME }, (_, i) => FORSTE_TIME + i);
 const TIME_HOYDE_REM = 5;
 const MIN_KOLONNE_REM = 6.5;
 const HEADER_HOYDE_REM = 3.5;
+
+export type KalenderAktivitet = TimeplanAktivitet | (Pick<TimeplanAktivitet, "id" | "tittel" | "sted" | "beskrivelse" | "farge"> & {
+  datoFra: string;
+  datoTil: string;
+  minutterFra?: number;
+  minutterTil?: number;
+  tidTekst?: string;
+});
 
 const FARGE_KLASSER: Record<TimeplanFarge, string> = {
   info: "bg-ax-bg-info-moderate border-ax-border-info-subtle",
@@ -24,11 +31,11 @@ const FARGE_KLASSER: Record<TimeplanFarge, string> = {
 };
 
 interface TimeplanProps {
-  aktiviteter: TimeplanAktivitet[];
+  aktiviteter: KalenderAktivitet[];
   ukeStart: Date;
   visning: TimeplanVisning;
   valgtDag: Date;
-  onAktivitetKlikk: (aktivitet: TimeplanAktivitet) => void;
+  onAktivitetKlikk: (aktivitet: KalenderAktivitet) => void;
   sentrerPaaNaa?: boolean;
 }
 
@@ -38,11 +45,45 @@ function leggTilDager(dato: Date, dager: number): Date {
   return d;
 }
 
+function datoNokkel(dato: Date): string {
+  const aar = dato.getFullYear();
+  const maaned = String(dato.getMonth() + 1).padStart(2, "0");
+  const dag = String(dato.getDate()).padStart(2, "0");
+  return `${aar}-${maaned}-${dag}`;
+}
+
 export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitetKlikk, sentrerPaaNaa = true }: TimeplanProps) {
   const datoer = visning === "uke" ? [0, 1, 2, 3, 4, 5, 6].map((i) => leggTilDager(ukeStart, i)) : [valgtDag];
-  const dager = datoer.map((dato) => ({ dato, ukedagIndeks: (dato.getDay() + 6) % 7 }));
+  const dager = datoer.map((dato) => ({ dato, nokkel: datoNokkel(dato), ukedagIndeks: (dato.getDay() + 6) % 7 }));
   const antallKolonner = dager.length;
   const erDag = visning === "dag";
+  const synligeAktiviteter = aktiviteter.flatMap((aktivitet) => {
+    const datert = "datoFra" in aktivitet;
+    const omfatterDag = ({ nokkel, ukedagIndeks }: (typeof dager)[number]) =>
+      datert
+        ? nokkel >= aktivitet.datoFra && nokkel <= aktivitet.datoTil
+        : ukedagIndeks + 1 >= aktivitet.ukedagFra && ukedagIndeks + 1 <= aktivitet.ukedagTil;
+    const fra = dager.findIndex(omfatterDag);
+    if (fra < 0) return [];
+    return [{
+      aktivitet,
+      fra,
+      til: dager.findLastIndex(omfatterDag),
+      minutterFra: datert ? aktivitet.minutterFra : aktivitet.timeFra * 60,
+      minutterTil: datert ? aktivitet.minutterTil : aktivitet.timeTil * 60,
+      tidTekst: datert ? aktivitet.tidTekst : undefined,
+    }];
+  });
+  const aktiviteterUtenTid = synligeAktiviteter.filter(({ minutterFra }) => minutterFra === undefined);
+  const aktiviteterMedTid = synligeAktiviteter.filter(
+    (a): a is typeof a & { minutterFra: number; minutterTil: number } =>
+      a.minutterFra !== undefined && a.minutterTil !== undefined,
+  );
+  const forsteKalendertime = Math.min(FORSTE_TIME, ...aktiviteterMedTid.map(({ minutterFra }) => Math.floor(minutterFra / 60)));
+  const sisteKalendertime = Math.min(24, Math.max(SISTE_TIME, ...aktiviteterMedTid.map(({ minutterTil }) => Math.ceil(minutterTil / 60))));
+  const timer = Array.from({ length: sisteKalendertime - forsteKalendertime }, (_, i) => forsteKalendertime + i);
+  const antallRaderUtenTid = aktiviteterUtenTid.length;
+  const forsteTidsrad = antallRaderUtenTid + 2;
   const [naa, setNaa] = useState<Date | null>(null);
   useEffect(() => {
     setNaa(new Date());
@@ -84,7 +125,7 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
 
   const naaLinjeRef = useRef<HTMLDivElement>(null);
   const harSentrert = useRef(false);
-  const naaLinjeSynlig = iDagIndeks >= 0 && minutterIDag >= FORSTE_TIME * 60 && minutterIDag < SISTE_TIME * 60;
+  const naaLinjeSynlig = iDagIndeks >= 0 && minutterIDag >= forsteKalendertime * 60 && minutterIDag < sisteKalendertime * 60;
   useEffect(() => {
     if (harSentrert.current || !naaLinjeSynlig) return;
     harSentrert.current = true;
@@ -100,7 +141,7 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
         style={{
           minWidth: erDag ? undefined : `${2.75 + MIN_KOLONNE_REM * antallKolonner}rem`,
           gridTemplateColumns: `2.75rem repeat(${antallKolonner}, minmax(${erDag ? 0 : MIN_KOLONNE_REM}${erDag ? "" : "rem"}, 1fr))`,
-          gridTemplateRows: `${HEADER_HOYDE_REM}rem repeat(${TIMER.length}, ${TIME_HOYDE_REM}rem)`,
+          gridTemplateRows: `${HEADER_HOYDE_REM}rem ${antallRaderUtenTid ? `repeat(${antallRaderUtenTid}, minmax(3.5rem, auto)) ` : ""}repeat(${timer.length}, ${TIME_HOYDE_REM}rem)`,
         }}
       >
         <div data-header-celle className="sticky left-0 z-30 border-b border-r border-ax-border-neutral-subtle bg-ax-bg-neutral-soft" style={{ gridColumn: 1, gridRow: 1 }} />
@@ -124,23 +165,54 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
           className="pointer-events-none invisible absolute"
           style={{ top: "var(--kalender-header-top, 0px)" }}
         />
+        {antallRaderUtenTid > 0 && (
+          <div
+            className="sticky left-0 z-20 flex items-center justify-center border-r border-ax-border-neutral-subtle bg-ax-bg-neutral-soft px-1 text-center text-[10px] leading-tight text-ax-text-subtle"
+            style={{ gridColumn: 1, gridRow: `2 / ${antallRaderUtenTid + 2}` }}
+          >
+            Uten klokkeslett
+          </div>
+        )}
+        {aktiviteterUtenTid.map(({ aktivitet, fra, til }, indeks) => {
+          const rad = indeks + 2;
+          return (
+            <Fragment key={aktivitet.id}>
+              {dager.map((dag, kolonne) => (
+                <div
+                  key={`${aktivitet.id}-${dag.dato.toDateString()}`}
+                  aria-hidden
+                  className="border-b border-r border-ax-border-neutral-subtle"
+                  style={{ gridColumn: kolonne + 2, gridRow: rad }}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={() => onAktivitetKlikk(aktivitet)}
+                className={`relative z-10 m-1 flex min-h-12 cursor-pointer flex-col justify-center overflow-hidden rounded-md border px-2 py-1 text-left leading-snug transition hover:brightness-95 active:brightness-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-border-accent ${FARGE_KLASSER[aktivitet.farge]}`}
+                style={{ gridColumn: `${fra + 2} / ${til + 3}`, gridRow: rad }}
+              >
+                <span className="font-medium text-ax-text-neutral">{aktivitet.tittel}</span>
+              </button>
+            </Fragment>
+          );
+        })}
         <div
           className="sticky left-0 z-10 border-r border-ax-border-neutral-subtle bg-ax-bg-default"
-          style={{ gridColumn: 1, gridRow: `2 / ${TIMER.length + 2}` }}
+          style={{ gridColumn: 1, gridRow: `${forsteTidsrad} / ${timer.length + forsteTidsrad}` }}
         />
-        {TIMER.map((time, i) => (
+        {timer.map((time, i) => (
           <Fragment key={time}>
             <div
               className="sticky left-0 z-20 pr-2 text-right text-xs sm:text-sm text-ax-text-subtle"
-              style={{ gridColumn: 1, gridRow: i + 2 }}
+              style={{ gridColumn: 1, gridRow: i + forsteTidsrad }}
             >
-              <span className={`absolute right-2 ${time === FORSTE_TIME ? "top-1" : "top-0 -translate-y-1/2"}`}>{time}:00</span>
+              <span className={`absolute right-2 ${time === forsteKalendertime ? "top-1" : "top-0 -translate-y-1/2"}`}>{time}:00</span>
             </div>
             {dager.map((dag, j) => (
               <div
                 key={`${time}-${dag.dato.toDateString()}`}
                 className="border-b border-r border-ax-border-neutral-subtle"
-                style={{ gridColumn: j + 2, gridRow: i + 2 }}
+                style={{ gridColumn: j + 2, gridRow: i + forsteTidsrad }}
               />
             ))}
           </Fragment>
@@ -150,42 +222,42 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
           <div
             aria-hidden
             className="pointer-events-none relative z-[5]"
-            style={{ gridColumn: `2 / ${antallKolonner + 2}`, gridRow: `2 / ${TIMER.length + 2}` }}
+            style={{ gridColumn: `2 / ${antallKolonner + 2}`, gridRow: `${forsteTidsrad} / ${timer.length + forsteTidsrad}` }}
           >
-            <div ref={naaLinjeRef} className="absolute inset-x-0 h-0.5" style={{ top: `${((minutterIDag - FORSTE_TIME * 60) / ((SISTE_TIME - FORSTE_TIME) * 60)) * 100}%`, backgroundColor: "var(--ax-bg-danger-strong)" }}>
+            <div ref={naaLinjeRef} className="absolute inset-x-0 h-0.5" style={{ top: `${((minutterIDag - forsteKalendertime * 60) / (timer.length * 60)) * 100}%`, backgroundColor: "var(--ax-bg-danger-strong)" }}>
               <div className="absolute rounded-full" style={{ left: `calc(${(iDagIndeks / antallKolonner) * 100}% - 4px)`, top: -3, width: 8, height: 8, backgroundColor: "var(--ax-bg-danger-strong)" }} />
             </div>
           </div>
         )}
 
-        {aktiviteter.map((a) => {
-          const dagIndeks = dager.findIndex(({ ukedagIndeks }) => ukedagIndeks >= a.ukedagFra - 1 && ukedagIndeks <= a.ukedagTil - 1);
-          if (visning === "dag" && dagIndeks < 0) return null;
-          const antallDager = visning === "uke" ? a.ukedagTil - a.ukedagFra + 1 : 1;
-          const kolonneFra = visning === "uke" ? a.ukedagFra + 1 : 2;
+        {aktiviteterMedTid.map(({ aktivitet: a, fra, til, minutterFra, minutterTil, tidTekst }) => {
+          const synligTil = Math.min(minutterTil, sisteKalendertime * 60);
+          const forsteTime = Math.floor(minutterFra / 60);
+          const sisteTime = Math.ceil(synligTil / 60);
+          const tidsradFra = forsteTidsrad + forsteTime - forsteKalendertime;
+          const tidsradTil = forsteTidsrad + sisteTime - forsteKalendertime;
+          const toppRem = ((minutterFra - forsteTime * 60) / 60) * TIME_HOYDE_REM;
+          const hoydeRem = ((synligTil - minutterFra) / 60) * TIME_HOYDE_REM;
+          const kortInnslag = hoydeRem < 3;
           return (
-            <button
+            <div
               key={a.id}
-              type="button"
-              onClick={() => onAktivitetKlikk(a)}
-              className={`relative m-0.5 block cursor-pointer overflow-hidden rounded-md border text-left transition hover:brightness-95 active:brightness-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-border-accent ${FARGE_KLASSER[a.farge]}`}
-              style={{
-                gridColumn: `${kolonneFra} / ${kolonneFra + antallDager}`,
-                gridRow: `${Math.max(a.timeFra, FORSTE_TIME) - FORSTE_TIME + 2} / ${Math.min(a.timeTil, SISTE_TIME) - FORSTE_TIME + 2}`,
-              }}
+              className="relative z-10 min-h-0"
+              style={{ gridColumn: `${fra + 2} / ${til + 3}`, gridRow: `${tidsradFra} / ${tidsradTil}` }}
             >
-              {antallDager > 1 && (
-                <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${antallDager}, 1fr)` }}>
-                  {Array.from({ length: antallDager - 1 }).map((_, i) => (
-                    <div key={i} className="border-r border-black/10" />
-                  ))}
-                </div>
-              )}
-              <div className={`relative flex h-full flex-col items-start justify-center gap-0.5 px-1 py-1 leading-snug sm:px-2 ${erDag ? "text-sm sm:text-base" : "text-xs sm:text-sm"}`}>
-                <span className="font-medium text-ax-text-neutral">{a.tittel}</span>
-                {a.sted && <span className={`${erDag ? "text-sm" : "text-xs"} leading-snug text-ax-text-neutral-subtle`}>{a.sted}</span>}
-              </div>
-            </button>
+              <button
+                type="button"
+                onClick={() => onAktivitetKlikk(a)}
+                aria-label={tidTekst ? `${a.tittel}, ${tidTekst}` : undefined}
+                title={tidTekst ? `${a.tittel} · ${tidTekst}` : undefined}
+                className={`absolute left-0.5 right-0.5 z-10 flex cursor-pointer flex-col items-start justify-center gap-0.5 overflow-hidden rounded-md border px-1 py-1 text-left leading-snug transition hover:brightness-95 active:brightness-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-border-accent sm:px-2 ${erDag ? "text-sm sm:text-base" : "text-xs sm:text-sm"} ${FARGE_KLASSER[a.farge]}`}
+                style={{ top: `${toppRem}rem`, height: `${Math.max(hoydeRem, 1.5)}rem` }}
+              >
+                <span className={`max-w-full font-medium text-ax-text-neutral ${kortInnslag ? "truncate" : ""}`}>{a.tittel}</span>
+                {!kortInnslag && tidTekst && <span className="text-xs leading-snug text-ax-text-neutral-subtle">{tidTekst}</span>}
+                {!kortInnslag && a.sted && <span className={`${erDag ? "text-sm" : "text-xs"} leading-snug text-ax-text-neutral-subtle`}>{a.sted}</span>}
+              </button>
+            </div>
           );
         })}
       </div>

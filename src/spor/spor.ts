@@ -95,7 +95,7 @@ export const SPOR: Record<SporId, Spor> = {
   framtid2: {
     id: "framtid2",
     label: "Framtid 2",
-    beskrivelse: "Framtid bygget om etter tid og status: Nå, Pågår og Kommende, med tydelig «Avtalt med Nav», jobbsøknader samlet på egen side og refleksjoner over jobbsøkingen.",
+    beskrivelse: "Aktiviteter i liste og kalender, tydelige avtaler med Nav, jobbsøknader på egen side og refleksjoner over jobbsøkingen.",
     harInnstillinger: false,
     scenarioer: [
       {

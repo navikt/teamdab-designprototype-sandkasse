@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BodyShort, Heading, Link, LinkCard } from "@navikt/ds-react";
+import { BodyShort, Heading, Link, LinkCard, ToggleGroup } from "@navikt/ds-react";
 import { DekoratorHeader } from "@/components/dekorator-lookalike/DekoratorHeader";
 import { SomVeilederBanner } from "@/components/SomVeilederBanner";
 import { MalLinje } from "@/components/bruker/MalLinje";
@@ -17,23 +17,49 @@ import { AktivitetDetaljerModal } from "@/components/aktivitetsplan/visning/Akti
 import { AktivitetsKortCard } from "@/components/aktivitetsplan/AktivitetsKortCard";
 import { useAktivitetsKort } from "@/components/aktivitetsplan/useAktivitetsKort";
 import { AktivitetsKort, AktivitetStatus } from "@/components/aktivitetsplan/types";
+import { KalenderAktivitet } from "@/components/bruker/testdata-unge/Timeplan";
 import { medRetur, trygtRetur } from "@/demo/retur";
-import { useDemoRouter } from "@/demo/useOppsett";
+import { lagringsNokkel } from "@/demo/oppsett";
+import { useLagretTilstand } from "@/demo/useLagretTilstand";
+import { useDemoRouter, useOppsett, useScenario } from "@/demo/useOppsett";
+import { MineAktiviteterKalender } from "@/components/bruker/MineAktiviteterKalender";
 import { AvtaltInfoModal, RefleksjonsRad, Seksjon, SoknadKravKort, TrengerDinVurdering, VeilederHint } from "./Framtid2Deler";
 import { inndel, soknaderSisteUke } from "./inndeling";
 import { RefleksjonIModal, RefleksjonModal } from "./RefleksjonDeler";
 import { lagHint, reflekterbare, skalSpørres, sorterUbesvarte, ubesvarte, useRefleksjoner } from "./refleksjoner";
 
+type Visning = "liste" | "kalender";
+
+function erIsoDato(dato?: string): dato is string {
+  return Boolean(dato && /^\d{4}-\d{2}-\d{2}$/.test(dato));
+}
+
+function minutterFraKlokkeslett(klokkeslett?: string): number | undefined {
+  const treff = klokkeslett?.match(/^(\d{1,2}):(\d{2})$/);
+  if (!treff) return undefined;
+  const time = Number(treff[1]);
+  const minutt = Number(treff[2]);
+  return time >= 0 && time <= 23 && minutt >= 0 && minutt <= 59 ? time * 60 + minutt : undefined;
+}
+
 export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeileder: boolean; embedded?: boolean }) {
   const router = useRouter();
   const demoRouter = useDemoRouter();
+  const oppsett = useOppsett();
+  const scenario = useScenario();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [kort, setKort] = useAktivitetsKort();
+  const [visning, setVisning] = useLagretTilstand<Visning>(
+    lagringsNokkel(oppsett, "visning"),
+    () => scenario.startVisning,
+  );
   const [avtaltInfo, setAvtaltInfo] = useState(false);
   const [refKort, setRefKort] = useState<AktivitetsKort | null>(null);
   const [moteModal, setMoteModal] = useState<MoteModalState>(null);
   const [ijobbModal, setIjobbModal] = useState<IjobbModalState>(null);
+  const stickyRef = useRef<HTMLDivElement>(null);
+  const [stickyHoyde, setStickyHoyde] = useState(0);
   const { refleksjoner, setRefleksjoner } = useRefleksjoner();
   const venter = useMemo(() => sorterUbesvarte(ubesvarte(kort, refleksjoner)), [kort, refleksjoner]);
   const sporsmal = useMemo(() => venter.filter((k) => skalSpørres(k)), [venter]);
@@ -41,6 +67,30 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
   const mal = useMal(kort);
 
   const { naa, pagar, kommende } = useMemo(() => inndel(kort), [kort]);
+  const kalenderAktiviteter = useMemo<KalenderAktivitet[]>(() => {
+    const aktive = [...naa, ...pagar, ...kommende];
+    return aktive.flatMap((k) => {
+      if (!erIsoDato(k.startDato)) return [];
+      const datoTil = erIsoDato(k.sluttDato) && k.sluttDato >= k.startDato ? k.sluttDato : k.startDato;
+      const minutterFra = k.type === "Møte med Nav" ? minutterFraKlokkeslett(k.klokkeslett) : undefined;
+      const tidTekst =
+        minutterFra === undefined
+          ? undefined
+          : `Kl. ${k.klokkeslett}${k.varighet ? ` · ${k.varighet}` : k.varighetMinutter ? ` · ${k.varighetMinutter} min` : ""}`;
+      return [{
+        id: k.id,
+        tittel: k.title,
+        sted: k.moteSted ?? k.arbeidssted,
+        beskrivelse: k.beskrivelse,
+        datoFra: k.startDato,
+        datoTil,
+        minutterFra,
+        minutterTil: minutterFra === undefined ? undefined : minutterFra + (k.varighetMinutter ?? 30),
+        tidTekst,
+        farge: k.kolonne === "gjennomforer" ? "success" as const : k.type === "Møte med Nav" ? "warning" as const : "info" as const,
+      }];
+    });
+  }, [naa, pagar, kommende]);
   const forslag = kort.filter((k) => k.kolonne === "forslag");
   const harSoknadskrav = kort.some((k) => k.type === "Jobbsøking" && k.tags.includes("avtalt-med-nav") && k.kolonne !== "fullfort");
   const antallSoknader = soknaderSisteUke(kort).length;
@@ -49,6 +99,14 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
   const aktivitetId = searchParams.get("aktivitetId");
   const redigerModus = searchParams.get("rediger") === "1";
   const aktivtKort = kort.find((k) => k.id === aktivitetId) ?? null;
+
+  useEffect(() => {
+    const el = stickyRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setStickyHoyde(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const navigerMedParams = (endringer: Record<string, string | null>) => {
     const nye = new URLSearchParams(searchParams.toString());
@@ -105,6 +163,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
       ))}
     </div>
   );
+  const aktivVisning: Visning = visning === "kalender" ? "kalender" : "liste";
 
   return (
     <div className={`flex flex-col overflow-x-clip ${embedded ? "" : "min-h-screen"}`}>
@@ -135,13 +194,32 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
           />
         </div>
 
-        <div className="w-screen relative left-1/2 -translate-x-1/2 bg-[var(--ax-bg-accent-soft)]">
-          <div className="sticky top-0 z-40 bg-[var(--ax-bg-accent-soft)]">
+        <div
+          className="w-screen relative left-1/2 -translate-x-1/2 bg-[var(--ax-bg-accent-soft)]"
+          style={{ "--kalender-sticky-top": `${stickyHoyde}px` } as React.CSSProperties}
+        >
+          <div ref={stickyRef} className="sticky top-0 z-40 bg-[var(--ax-bg-accent-soft)]">
             <div className="max-w-4xl mx-auto px-6 pt-6 pb-3">
-              <LeggTilAktivitetMeny
-                onVelgMote={() => setMoteModal({ type: "opprett" })}
-                onVelgIjobb={() => setIjobbModal({ type: "opprett" })}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <LeggTilAktivitetMeny
+                  onVelgMote={() => setMoteModal({ type: "opprett" })}
+                  onVelgIjobb={() => setIjobbModal({ type: "opprett" })}
+                />
+                <ToggleGroup
+                  value={aktivVisning}
+                  onChange={(v) => {
+                    if (v === "liste" || v === "kalender") setVisning(v);
+                  }}
+                  size="small"
+                  data-color="accent"
+                  className="!bg-transparent"
+                  aria-label="Vis aktiviteter som"
+                  aria-controls="framtid2-aktivitetsvisning"
+                >
+                  <ToggleGroup.Item value="liste" label="Liste" />
+                  <ToggleGroup.Item value="kalender" label="Kalender" />
+                </ToggleGroup>
+              </div>
             </div>
           </div>
 
@@ -176,33 +254,53 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
               <BodyShort>Du har ingen aktiviteter ennå. Trykk «Legg til aktivitet» for å komme i gang.</BodyShort>
             )}
 
-            {naa.length > 0 && (
-              <Seksjon tittel="De nærmeste dagene">
-                {liste(naa)}
-              </Seksjon>
-            )}
-
-            {(pagar.length > 0 || harSoknadskrav) && (
-              <Seksjon tittel="Aktiviteter over tid">
-                <div className="flex flex-col gap-4">
-                  {harSoknadskrav && (
-                    <SoknadKravKort
-                      kort={kort}
-                      onAvtaltKlikk={() => setAvtaltInfo(true)}
-                      onApne={() => gaTil("/minaktivitetsplan/soknader")}
-                      lenketekst={embedded ? "Se søknader" : undefined}
-                    />
+            <div id="framtid2-aktivitetsvisning" className="flex flex-col gap-8">
+              {aktivVisning === "liste" ? (
+                <>
+                  {naa.length > 0 && (
+                    <Seksjon tittel="De nærmeste dagene">
+                      {liste(naa)}
+                    </Seksjon>
                   )}
-                  {pagar.length > 0 && liste(pagar)}
-                </div>
-              </Seksjon>
-            )}
 
-            {kommende.length > 0 && (
-              <Seksjon tittel="Senere">
-                {liste(kommende)}
-              </Seksjon>
-            )}
+                  {(pagar.length > 0 || harSoknadskrav) && (
+                    <Seksjon tittel="Aktiviteter over tid">
+                      <div className="flex flex-col gap-4">
+                        {harSoknadskrav && (
+                          <SoknadKravKort
+                            kort={kort}
+                            onAvtaltKlikk={() => setAvtaltInfo(true)}
+                            onApne={() => gaTil("/minaktivitetsplan/soknader")}
+                            lenketekst={embedded ? "Se søknader" : undefined}
+                          />
+                        )}
+                        {pagar.length > 0 && liste(pagar)}
+                      </div>
+                    </Seksjon>
+                  )}
+
+                  {kommende.length > 0 && (
+                    <Seksjon tittel="Senere">
+                      {liste(kommende)}
+                    </Seksjon>
+                  )}
+                </>
+              ) : (
+                <div className="-mx-6">
+                  {kalenderAktiviteter.length === 0 && (
+                    <BodyShort className="px-6 pb-3">Du har ingen daterte aktiviteter å vise i kalenderen.</BodyShort>
+                  )}
+                  <MineAktiviteterKalender
+                    timeplan={kalenderAktiviteter}
+                    sentrerPaaNaa={false}
+                    onAktivitetKlikk={(id) => {
+                      const aktivitet = kort.find((k) => k.id === id);
+                      if (aktivitet) handleKlikk(aktivitet);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
 
             {embedded && hint.length > 0 && <VeilederHint hint={hint} />}
 
