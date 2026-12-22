@@ -45,7 +45,7 @@ export function SoknadKravKort({
 }) {
   const { antall, krav, oppfylt } = kravStatus(kort);
   return (
-    <div className="rounded-xl bg-ax-bg-default shadow-sm p-6 flex flex-col gap-3 border-l-4 border-l-[var(--ax-border-accent)]">
+    <div className="rounded-xl bg-ax-bg-default shadow-sm p-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Detail as="p" className="uppercase text-ax-text-neutral">Jobbsøking</Detail>
         <AvtaltTag onKlikk={onAvtaltKlikk} />

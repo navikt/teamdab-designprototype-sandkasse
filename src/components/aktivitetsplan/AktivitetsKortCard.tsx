@@ -169,7 +169,6 @@ export function AktivitetsKortCard({ kort, onDragStart, onKlikk, visSnart, onAvt
       className={classNames(
         "bg-ax-bg-default select-none break-words",
         erRomslig ? "rounded-xl p-6 shadow-sm" : "rounded-md p-3 pb-4 flex flex-col gap-1 border border-ax-border-neutral",
-        visSnart && "border-l-4 border-l-[var(--ax-border-warning)]",
         onDragStart && "cursor-grab active:cursor-grabbing active:opacity-60",
         erRomslig
           ? "hover:shadow-[var(--ax-shadow-dialog)] transition-shadow"

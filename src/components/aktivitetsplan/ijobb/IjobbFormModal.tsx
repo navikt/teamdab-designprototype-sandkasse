@@ -3,6 +3,7 @@
 import { BodyLong, Button, DatePicker, ErrorSummary, Heading, Modal, Radio, RadioGroup, TextField, Textarea, useDatepicker } from "@navikt/ds-react";
 import { FormEvent, useRef, useState } from "react";
 import { AktivitetsKort } from "../types";
+import { TidsplanFelter, TidsplanVerdier, validerTidsplan } from "../TidsplanFelter";
 import { fraIsoDato, tilIsoDato } from "../mote/moteUtils";
 import {
   IJOBB_INGRESS,
@@ -22,11 +23,15 @@ export interface IjobbLagreVerdier {
   arbeidsgiver?: string;
   ansettelsesforhold?: string;
   beskrivelse?: string;
+  ukedager?: number[];
+  klokkeslett?: string;
+  sluttKlokkeslett?: string;
 }
 
 interface Props {
   // Uten `kort` opprettes en ny aktivitet, ellers redigeres den eksisterende.
   kort?: AktivitetsKort;
+  visTidsplan?: boolean;
   onLagre: (verdier: IjobbLagreVerdier) => void;
   onClose: () => void;
 }
@@ -41,7 +46,12 @@ const FEILFELT_ID: Record<keyof IjobbFormFeil, string> = {
   beskrivelse: "ijobb-beskrivelse",
 };
 
-export function IjobbFormModal({ kort, onLagre, onClose }: Props) {
+const TIDSPLAN_FEILFELT_ID = {
+  klokkeslett: "tidsplan-start",
+  sluttKlokkeslett: "tidsplan-slutt",
+} as const;
+
+export function IjobbFormModal({ kort, visTidsplan = false, onLagre, onClose }: Props) {
   const erRedigering = !!kort;
   // Som i prod er feltene låst når aktiviteten er avtalt med Nav, bortsett fra til dato.
   const avtalt = kort?.avtalt ?? false;
@@ -59,6 +69,11 @@ export function IjobbFormModal({ kort, onLagre, onClose }: Props) {
   const [arbeidsgiver, setArbeidsgiver] = useState(startVerdier.arbeidsgiver);
   const [ansettelsesforhold, setAnsettelsesforhold] = useState(startVerdier.ansettelsesforhold);
   const [beskrivelse, setBeskrivelse] = useState(startVerdier.beskrivelse);
+  const [tidsplan, setTidsplan] = useState<TidsplanVerdier>({
+    ukedager: kort?.ukedager ?? [],
+    klokkeslett: kort?.klokkeslett ?? "",
+    sluttKlokkeslett: kort?.sluttKlokkeslett ?? "",
+  });
   const [visFeil, setVisFeil] = useState(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
@@ -81,6 +96,7 @@ export function IjobbFormModal({ kort, onLagre, onClose }: Props) {
   };
   const feil = validerIjobb(verdier);
   const synligeFeil: IjobbFormFeil = visFeil ? feil : {};
+  const tidsplanFeil = visFeil && visTidsplan ? validerTidsplan(tidsplan) : {};
 
   const erEndret =
     tittel !== startVerdier.tittel ||
@@ -88,12 +104,17 @@ export function IjobbFormModal({ kort, onLagre, onClose }: Props) {
     arbeidsgiver !== startVerdier.arbeidsgiver ||
     ansettelsesforhold !== startVerdier.ansettelsesforhold ||
     beskrivelse !== startVerdier.beskrivelse ||
+    (visTidsplan &&
+      (tidsplan.ukedager.join(",") !== (kort?.ukedager ?? []).join(",") ||
+        tidsplan.klokkeslett !== (kort?.klokkeslett ?? "") ||
+        tidsplan.sluttKlokkeslett !== (kort?.sluttKlokkeslett ?? ""))) ||
     (fra.selectedDay ? tilIsoDato(fra.selectedDay) : undefined) !== kort?.startDato ||
     (til.selectedDay ? tilIsoDato(til.selectedDay) : undefined) !== kort?.sluttDato;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (Object.keys(feil).length > 0) {
+    const alleFeil = visTidsplan ? { ...feil, ...validerTidsplan(tidsplan) } : feil;
+    if (Object.keys(alleFeil).length > 0) {
       setVisFeil(true);
       // Fokus flyttes etter at oppsummeringen er rendret.
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
@@ -107,10 +128,20 @@ export function IjobbFormModal({ kort, onLagre, onClose }: Props) {
       arbeidsgiver: arbeidsgiver || undefined,
       ansettelsesforhold: ansettelsesforhold || undefined,
       beskrivelse: beskrivelse || undefined,
+      ...(visTidsplan
+        ? {
+            ukedager: tidsplan.ukedager.length ? tidsplan.ukedager : undefined,
+            klokkeslett: tidsplan.klokkeslett || undefined,
+            sluttKlokkeslett: tidsplan.sluttKlokkeslett || undefined,
+          }
+        : {}),
     });
   };
 
   const feilListe = (Object.keys(FEILFELT_ID) as (keyof IjobbFormFeil)[]).filter((k) => synligeFeil[k]);
+  const tidsplanFeilListe = (Object.keys(TIDSPLAN_FEILFELT_ID) as (keyof typeof TIDSPLAN_FEILFELT_ID)[]).filter(
+    (k) => tidsplanFeil[k],
+  );
 
   return (
     <Modal
@@ -216,11 +247,20 @@ export function IjobbFormModal({ kort, onLagre, onClose }: Props) {
                   error={synligeFeil.beskrivelse}
                 />
 
-                {feilListe.length > 0 && (
+                {visTidsplan && (
+                  <TidsplanFelter verdi={tidsplan} onChange={setTidsplan} visFeil={visFeil} disabled={avtalt} />
+                )}
+
+                {(feilListe.length > 0 || tidsplanFeilListe.length > 0) && (
                   <ErrorSummary ref={errorSummaryRef} heading="For å gå videre må du rette opp følgende:">
                     {feilListe.map((k) => (
                       <ErrorSummary.Item key={k} href={`#${FEILFELT_ID[k]}`}>
                         {synligeFeil[k]}
+                      </ErrorSummary.Item>
+                    ))}
+                    {tidsplanFeilListe.map((k) => (
+                      <ErrorSummary.Item key={k} href={`#${TIDSPLAN_FEILFELT_ID[k]}`}>
+                        {tidsplanFeil[k]}
                       </ErrorSummary.Item>
                     ))}
                   </ErrorSummary>

@@ -68,6 +68,26 @@ export function IjobbDetaljerModal({ kort, perspektiv, setKort, onEndre, onClose
                 <DetaljFelt tittel="Til dato">
                   <BodyShort>{formaterDatoLang(kort.sluttDato) ?? "Dato ikke satt"}</BodyShort>
                 </DetaljFelt>
+                {!!kort.ukedager?.length && (
+                  <DetaljFelt tittel="Gjentas hver uke">
+                    <BodyShort>
+                      {kort.ukedager
+                        .map((dag) => ["", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"][dag])
+                        .filter(Boolean)
+                        .join(", ")}
+                    </BodyShort>
+                  </DetaljFelt>
+                )}
+                {kort.klokkeslett && (
+                  <DetaljFelt tittel="Fra klokkeslett">
+                    <BodyShort>{kort.klokkeslett}</BodyShort>
+                  </DetaljFelt>
+                )}
+                {kort.sluttKlokkeslett && (
+                  <DetaljFelt tittel="Til klokkeslett">
+                    <BodyShort>{kort.sluttKlokkeslett}</BodyShort>
+                  </DetaljFelt>
+                )}
                 {kort.stillingsandel && (
                   <DetaljFelt tittel="Stillingsandel">
                     <BodyShort>{kort.stillingsandel}</BodyShort>

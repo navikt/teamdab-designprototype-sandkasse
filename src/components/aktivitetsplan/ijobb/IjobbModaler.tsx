@@ -15,6 +15,7 @@ interface Props {
   kort: AktivitetsKort[];
   setKort: Dispatch<SetStateAction<AktivitetsKort[]>>;
   perspektiv: Perspektiv;
+  visTidsplan?: boolean;
 }
 
 function formaterDatoKort(iso: string | undefined): string {
@@ -39,7 +40,7 @@ function lagEndringsHistorikk(gammel: AktivitetsKort, ny: AktivitetsKort) {
   return tekster.map(lagHistorikkInnslag);
 }
 
-function tilFelter(v: IjobbLagreVerdier) {
+function tilFelter(v: IjobbLagreVerdier, visTidsplan: boolean) {
   return {
     title: v.tittel,
     startDato: v.startDato,
@@ -48,15 +49,23 @@ function tilFelter(v: IjobbLagreVerdier) {
     arbeidsgiver: v.arbeidsgiver,
     ansettelsesforhold: v.ansettelsesforhold,
     beskrivelse: v.beskrivelse,
+    ...(visTidsplan
+      ? {
+          ukedager: v.ukedager,
+          klokkeslett: v.klokkeslett,
+          sluttKlokkeslett: v.sluttKlokkeslett,
+        }
+      : {}),
   };
 }
 
-export function IjobbModaler({ state, setState, kort, setKort, perspektiv }: Props) {
+export function IjobbModaler({ state, setState, kort, setKort, perspektiv, visTidsplan = false }: Props) {
   if (!state) return null;
 
   if (state.type === "opprett") {
     return (
       <IjobbFormModal
+        visTidsplan={visTidsplan}
         onClose={() => setState(null)}
         onLagre={(v) => {
           const id = `ijobb-${Date.now()}`;
@@ -66,7 +75,7 @@ export function IjobbModaler({ state, setState, kort, setKort, perspektiv }: Pro
             kolonne: "planlegger",
             type: IJOBB_TYPE,
             tags: [],
-            ...tilFelter(v),
+            ...tilFelter(v, visTidsplan),
             historikk: [lagHistorikkInnslag("opprettet aktivitet")],
           };
           setKort((prev) => [...prev, nytt]);
@@ -84,12 +93,13 @@ export function IjobbModaler({ state, setState, kort, setKort, perspektiv }: Pro
     return (
       <IjobbFormModal
         kort={aktivt}
+        visTidsplan={visTidsplan}
         onClose={() => setState({ type: "detaljer", id: aktivt.id })}
         onLagre={(v) => {
           setKort((prev) =>
             prev.map((k) => {
               if (k.id !== aktivt.id) return k;
-              const oppdatert: AktivitetsKort = { ...k, ...tilFelter(v) };
+              const oppdatert: AktivitetsKort = { ...k, ...tilFelter(v, visTidsplan) };
               return { ...oppdatert, historikk: [...(k.historikk ?? []), ...lagEndringsHistorikk(k, oppdatert)] };
             }),
           );

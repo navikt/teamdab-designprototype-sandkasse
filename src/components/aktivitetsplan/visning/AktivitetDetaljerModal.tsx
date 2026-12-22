@@ -21,6 +21,7 @@ interface Props {
   redigerModus?: boolean;
   onEndreRedigerModus?: (redigerModus: boolean) => void;
   ekstra?: ReactNode;
+  visTidsplan?: boolean;
 }
 
 const SOKNADSSTATUS_LABEL: Record<string, string> = {
@@ -56,6 +57,7 @@ export function AktivitetDetaljerModal({
   redigerModus: redigerModusProp,
   onEndreRedigerModus,
   ekstra,
+  visTidsplan,
 }: Props) {
   const [redigerApenInternt, setRedigerApenInternt] = useState(false);
   const redigerApen = redigerModusProp ?? redigerApenInternt;
@@ -65,6 +67,7 @@ export function AktivitetDetaljerModal({
     return (
       <RedigerAktivitetModal
         kort={kort}
+        visTidsplan={visTidsplan}
         onLagre={(oppdatertKort) => {
           onOppdater(oppdatertKort);
           settRedigerApen(false);

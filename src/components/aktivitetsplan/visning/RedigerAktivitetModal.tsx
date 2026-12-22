@@ -3,14 +3,33 @@
 import { useState } from "react";
 import { Button, Modal, TextField, Textarea } from "@navikt/ds-react";
 import { AktivitetsKort } from "../types";
+import { TidsplanFelter, TidsplanVerdier, validerTidsplan } from "../TidsplanFelter";
+import { EgenaktivitetModal } from "./EgenaktivitetModal";
 
 interface Props {
   kort: AktivitetsKort;
   onLagre: (oppdatertKort: AktivitetsKort) => void;
   onClose: () => void;
+  visTidsplan?: boolean;
+  opprett?: boolean;
+  erVeileder?: boolean;
 }
 
-export function RedigerAktivitetModal({ kort, onLagre, onClose }: Props) {
+function erIsoDato(dato: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dato)) return false;
+  const [aar, maaned, dag] = dato.split("-").map(Number);
+  const parsed = new Date(aar, maaned - 1, dag);
+  return parsed.getFullYear() === aar && parsed.getMonth() === maaned - 1 && parsed.getDate() === dag;
+}
+
+export function RedigerAktivitetModal(props: Props) {
+  if (props.visTidsplan && props.kort.type === "Jobbrettet egenaktivitet") {
+    return <EgenaktivitetModal {...props} />;
+  }
+  return <GenerellAktivitetModal {...props} />;
+}
+
+function GenerellAktivitetModal({ kort, onLagre, onClose, visTidsplan = false }: Props) {
   const [tittel, setTittel] = useState(kort.title);
   const [startDato, setStartDato] = useState(kort.startDato ?? "");
   const [sluttDato, setSluttDato] = useState(kort.sluttDato ?? "");
@@ -20,12 +39,54 @@ export function RedigerAktivitetModal({ kort, onLagre, onClose }: Props) {
   const [huskeliste, setHuskeliste] = useState(kort.huskeliste ?? "");
   const [beskrivelse, setBeskrivelse] = useState(kort.beskrivelse ?? "");
   const [lenke, setLenke] = useState(kort.lenke ?? "");
+  const [tidsplan, setTidsplan] = useState<TidsplanVerdier>({
+    ukedager: kort.ukedager ?? [],
+    klokkeslett: kort.klokkeslett ?? "",
+    sluttKlokkeslett: kort.sluttKlokkeslett ?? "",
+  });
+  const [visValideringsfeil, setVisValideringsfeil] = useState(false);
 
   const erMoteMedNav = kort.type === "Møte med Nav";
   const erStillingFraNav = kort.type === "Stilling fra Nav";
   const erStilling = kort.type === "Stilling";
 
+  const tidsplanFeil = visTidsplan ? validerTidsplan(tidsplan) : {};
+  const startDatoNormalisert = startDato.trim();
+  const sluttDatoNormalisert = sluttDato.trim();
+  const startDatoKreves = Boolean(tidsplan.ukedager.length || tidsplan.klokkeslett || tidsplan.sluttKlokkeslett || sluttDatoNormalisert);
+  const datoerGyldige =
+    (!startDatoNormalisert || erIsoDato(startDatoNormalisert)) &&
+    (!sluttDatoNormalisert || erIsoDato(sluttDatoNormalisert));
+  const valideringsfeil = {
+    startDato: visTidsplan
+      ? startDatoKreves && !startDatoNormalisert
+        ? "Oppgi startdato."
+        : startDatoNormalisert && !erIsoDato(startDatoNormalisert)
+          ? "Oppgi dato på formatet ÅÅÅÅ-MM-DD."
+          : undefined
+      : undefined,
+    sluttDato: visTidsplan
+      ? sluttDatoNormalisert && !erIsoDato(sluttDatoNormalisert)
+        ? "Oppgi dato på formatet ÅÅÅÅ-MM-DD."
+        : startDatoNormalisert &&
+            sluttDatoNormalisert &&
+            datoerGyldige &&
+            sluttDatoNormalisert < startDatoNormalisert
+          ? "Sluttdato kan ikke være før startdato."
+          : undefined
+      : undefined,
+    tidsplan: Object.keys(tidsplanFeil).length > 0,
+  };
+  const harValideringsfeil = Boolean(
+    valideringsfeil.startDato ||
+      valideringsfeil.sluttDato ||
+      valideringsfeil.tidsplan,
+  );
+
   const lagre = () => {
+    if (visTidsplan) setVisValideringsfeil(true);
+    if (harValideringsfeil) return;
+
     onLagre({
       ...kort,
       title: tittel.trim() || kort.title,
@@ -37,15 +98,50 @@ export function RedigerAktivitetModal({ kort, onLagre, onClose }: Props) {
       huskeliste: huskeliste.trim() || undefined,
       beskrivelse: beskrivelse.trim() || undefined,
       lenke: lenke.trim() || undefined,
+      ...(visTidsplan
+        ? {
+            ukedager: tidsplan.ukedager.length ? tidsplan.ukedager : undefined,
+            klokkeslett: tidsplan.klokkeslett.trim() || undefined,
+            sluttKlokkeslett: tidsplan.sluttKlokkeslett.trim() || undefined,
+          }
+        : {}),
     });
   };
 
   return (
     <Modal open onClose={onClose} closeOnBackdropClick header={{ heading: "Endre på aktiviteten" }} width="medium">
       <Modal.Body className="flex flex-col gap-4">
-        <TextField label="Tittel" value={tittel} onChange={(e) => setTittel(e.target.value)} />
+        <TextField
+          label="Tittel"
+          value={tittel}
+          onChange={(e) => setTittel(e.target.value)}
+        />
 
-        {erMoteMedNav ? (
+        {visTidsplan ? (
+          <>
+            <div className="flex gap-4">
+              <TextField
+                label="Fra"
+                description="Format: ÅÅÅÅ-MM-DD"
+                value={startDato}
+                onChange={(e) => setStartDato(e.target.value)}
+                error={visValideringsfeil ? valideringsfeil.startDato : undefined}
+              />
+              <TextField
+                label="Til"
+                description="Format: ÅÅÅÅ-MM-DD"
+                value={sluttDato}
+                onChange={(e) => setSluttDato(e.target.value)}
+                error={visValideringsfeil ? valideringsfeil.sluttDato : undefined}
+              />
+            </div>
+            <TidsplanFelter
+              verdi={tidsplan}
+              onChange={setTidsplan}
+              visFeil={visValideringsfeil}
+            />
+          </>
+        ) : erMoteMedNav ? (
           <div className="flex gap-4">
             <TextField
               label="Dato"
@@ -74,12 +170,14 @@ export function RedigerAktivitetModal({ kort, onLagre, onClose }: Props) {
               description="Format: ÅÅÅÅ-MM-DD"
               value={startDato}
               onChange={(e) => setStartDato(e.target.value)}
+              error={visValideringsfeil ? valideringsfeil.startDato : undefined}
             />
             <TextField
               label="Til"
               description="Format: ÅÅÅÅ-MM-DD"
               value={sluttDato}
               onChange={(e) => setSluttDato(e.target.value)}
+              error={visValideringsfeil ? valideringsfeil.sluttDato : undefined}
             />
           </div>
         )}

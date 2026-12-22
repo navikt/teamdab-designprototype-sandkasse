@@ -25,10 +25,12 @@ export function MineAktiviteterKalender({
   timeplan,
   sentrerPaaNaa = true,
   onAktivitetKlikk,
+  mobilAgenda = false,
 }: {
   timeplan: KalenderAktivitet[];
   sentrerPaaNaa?: boolean;
   onAktivitetKlikk?: (id: string) => void;
+  mobilAgenda?: boolean;
 }) {
   const [valgtAktivitet, setValgtAktivitet] = useState<TimeplanAktivitet | null>(null);
   const [visning, setVisning] = useState<TimeplanVisning>("uke");
@@ -103,6 +105,7 @@ export function MineAktiviteterKalender({
         visning={visning}
         valgtDag={valgtDag}
         sentrerPaaNaa={sentrerPaaNaa}
+        mobilAgenda={mobilAgenda}
         onAktivitetKlikk={(aktivitet) => {
           if (onAktivitetKlikk) onAktivitetKlikk(aktivitet.id);
           else if (!("datoFra" in aktivitet)) setValgtAktivitet(aktivitet);

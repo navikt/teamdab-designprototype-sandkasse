@@ -14,6 +14,7 @@ import { MoteModaler, MoteModalState } from "@/components/aktivitetsplan/mote/Mo
 import { IjobbModaler, IjobbModalState } from "@/components/aktivitetsplan/ijobb/IjobbModaler";
 import { SamtalereferatModal } from "@/components/aktivitetsplan/samtalereferat/SamtalereferatModal";
 import { AktivitetDetaljerModal } from "@/components/aktivitetsplan/visning/AktivitetDetaljerModal";
+import { RedigerAktivitetModal } from "@/components/aktivitetsplan/visning/RedigerAktivitetModal";
 import { AktivitetsKortCard } from "@/components/aktivitetsplan/AktivitetsKortCard";
 import { useAktivitetsKort } from "@/components/aktivitetsplan/useAktivitetsKort";
 import { AktivitetsKort, AktivitetStatus } from "@/components/aktivitetsplan/types";
@@ -58,6 +59,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
   const [refKort, setRefKort] = useState<AktivitetsKort | null>(null);
   const [moteModal, setMoteModal] = useState<MoteModalState>(null);
   const [ijobbModal, setIjobbModal] = useState<IjobbModalState>(null);
+  const [egenaktivitetApen, setEgenaktivitetApen] = useState(false);
   const stickyRef = useRef<HTMLDivElement>(null);
   const [stickyHoyde, setStickyHoyde] = useState(0);
   const { refleksjoner, setRefleksjoner } = useRefleksjoner();
@@ -71,12 +73,26 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
     const aktive = [...naa, ...pagar, ...kommende];
     return aktive.flatMap((k) => {
       if (!erIsoDato(k.startDato)) return [];
-      const datoTil = erIsoDato(k.sluttDato) && k.sluttDato >= k.startDato ? k.sluttDato : k.startDato;
-      const minutterFra = k.type === "Møte med Nav" ? minutterFraKlokkeslett(k.klokkeslett) : undefined;
+      const gyldigSluttDato = erIsoDato(k.sluttDato) && k.sluttDato >= k.startDato ? k.sluttDato : undefined;
+      const gjentar = Boolean(k.ukedager?.length);
+      const datoTil = gyldigSluttDato ?? (gjentar || k.lopende ? undefined : k.startDato);
+      const minutterFra = minutterFraKlokkeslett(k.klokkeslett);
+      const sluttMinutter = minutterFraKlokkeslett(k.sluttKlokkeslett);
+      const minutterTil = minutterFra === undefined
+        ? undefined
+        : k.type === "Møte med Nav"
+          ? minutterFra + (k.varighetMinutter ?? 30)
+          : sluttMinutter !== undefined && sluttMinutter > minutterFra
+            ? sluttMinutter
+            : undefined;
       const tidTekst =
         minutterFra === undefined
           ? undefined
-          : `Kl. ${k.klokkeslett}${k.varighet ? ` · ${k.varighet}` : k.varighetMinutter ? ` · ${k.varighetMinutter} min` : ""}`;
+          : k.type === "Møte med Nav"
+            ? `Kl. ${k.klokkeslett}${k.varighet ? ` · ${k.varighet}` : k.varighetMinutter ? ` · ${k.varighetMinutter} min` : ""}`
+            : sluttMinutter !== undefined && sluttMinutter > minutterFra
+              ? `Kl. ${k.klokkeslett}–${k.sluttKlokkeslett}`
+              : `Kl. ${k.klokkeslett}`;
       return [{
         id: k.id,
         tittel: k.title,
@@ -84,8 +100,9 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
         beskrivelse: k.beskrivelse,
         datoFra: k.startDato,
         datoTil,
+        ukedager: k.ukedager,
         minutterFra,
-        minutterTil: minutterFra === undefined ? undefined : minutterFra + (k.varighetMinutter ?? 30),
+        minutterTil,
         tidTekst,
         farge: k.kolonne === "gjennomforer" ? "success" as const : k.type === "Møte med Nav" ? "warning" as const : "info" as const,
       }];
@@ -204,6 +221,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
                 <LeggTilAktivitetMeny
                   onVelgMote={() => setMoteModal({ type: "opprett" })}
                   onVelgIjobb={() => setIjobbModal({ type: "opprett" })}
+                  onVelgEgenaktivitet={() => setEgenaktivitetApen(true)}
                 />
                 <ToggleGroup
                   value={aktivVisning}
@@ -293,6 +311,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
                   <MineAktiviteterKalender
                     timeplan={kalenderAktiviteter}
                     sentrerPaaNaa={false}
+                    mobilAgenda
                     onAktivitetKlikk={(id) => {
                       const aktivitet = kort.find((k) => k.id === id);
                       if (aktivitet) handleKlikk(aktivitet);
@@ -349,6 +368,7 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
             onOppdater={(ny) => setKort((prev) => prev.map((k) => (k.id === ny.id ? ny : k)))}
             redigerModus={redigerModus}
             onEndreRedigerModus={(v) => navigerMedParams({ rediger: v ? "1" : null })}
+            visTidsplan={aktivtKort.type !== "Stilling" && aktivtKort.type !== "Stilling fra Nav"}
             ekstra={
               !embedded && reflekterbare([aktivtKort]).length > 0 ? (
                 <RefleksjonIModal
@@ -373,7 +393,26 @@ export function Framtid2BrukerSide({ somVeileder, embedded = false }: { somVeile
       )}
       <AvtaltInfoModal open={avtaltInfo} onClose={() => setAvtaltInfo(false)} />
       <MoteModaler state={moteModal} setState={setMoteModal} kort={kort} setKort={setKort} perspektiv="bruker" brukerNavn="Bruker" />
-      <IjobbModaler state={ijobbModal} setState={setIjobbModal} kort={kort} setKort={setKort} perspektiv="bruker" />
+      <IjobbModaler state={ijobbModal} setState={setIjobbModal} kort={kort} setKort={setKort} perspektiv="bruker" visTidsplan />
+      {egenaktivitetApen && (
+        <RedigerAktivitetModal
+          kort={{
+            id: "egenaktivitet-utkast",
+            kolonne: "planlegger",
+            type: "Jobbrettet egenaktivitet",
+            title: "",
+            tags: [],
+          }}
+          opprett
+          erVeileder={embedded}
+          visTidsplan
+          onLagre={(ny) => {
+            setKort((prev) => [...prev, { ...ny, id: crypto.randomUUID() }]);
+            setEgenaktivitetApen(false);
+          }}
+          onClose={() => setEgenaktivitetApen(false)}
+        />
+      )}
     </div>
   );
 }

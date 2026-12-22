@@ -14,7 +14,8 @@ const HEADER_HOYDE_REM = 3.5;
 
 export type KalenderAktivitet = TimeplanAktivitet | (Pick<TimeplanAktivitet, "id" | "tittel" | "sted" | "beskrivelse" | "farge"> & {
   datoFra: string;
-  datoTil: string;
+  datoTil?: string;
+  ukedager?: number[];
   minutterFra?: number;
   minutterTil?: number;
   tidTekst?: string;
@@ -37,6 +38,17 @@ interface TimeplanProps {
   valgtDag: Date;
   onAktivitetKlikk: (aktivitet: KalenderAktivitet) => void;
   sentrerPaaNaa?: boolean;
+  mobilAgenda?: boolean;
+}
+
+interface SynligAktivitet {
+  aktivitet: KalenderAktivitet;
+  fra: number;
+  til: number;
+  minutterFra?: number;
+  minutterTil?: number;
+  tidTekst?: string;
+  punktTid: boolean;
 }
 
 function leggTilDager(dato: Date, dager: number): Date {
@@ -52,38 +64,81 @@ function datoNokkel(dato: Date): string {
   return `${aar}-${maaned}-${dag}`;
 }
 
-export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitetKlikk, sentrerPaaNaa = true }: TimeplanProps) {
+function klokkeslett(minutter: number): string {
+  return `${String(Math.floor(minutter / 60)).padStart(2, "0")}:${String(minutter % 60).padStart(2, "0")}`;
+}
+
+export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitetKlikk, sentrerPaaNaa = true, mobilAgenda = false }: TimeplanProps) {
   const datoer = visning === "uke" ? [0, 1, 2, 3, 4, 5, 6].map((i) => leggTilDager(ukeStart, i)) : [valgtDag];
   const dager = datoer.map((dato) => ({ dato, nokkel: datoNokkel(dato), ukedagIndeks: (dato.getDay() + 6) % 7 }));
   const antallKolonner = dager.length;
   const erDag = visning === "dag";
-  const synligeAktiviteter = aktiviteter.flatMap((aktivitet) => {
+  const synligeAktiviteter = aktiviteter.flatMap<SynligAktivitet>((aktivitet) => {
     const datert = "datoFra" in aktivitet;
-    const omfatterDag = ({ nokkel, ukedagIndeks }: (typeof dager)[number]) =>
-      datert
-        ? nokkel >= aktivitet.datoFra && nokkel <= aktivitet.datoTil
-        : ukedagIndeks + 1 >= aktivitet.ukedagFra && ukedagIndeks + 1 <= aktivitet.ukedagTil;
-    const fra = dager.findIndex(omfatterDag);
-    if (fra < 0) return [];
+    const minutterFra = datert ? aktivitet.minutterFra : aktivitet.timeFra * 60;
+    const minutterTil = datert ? aktivitet.minutterTil : aktivitet.timeTil * 60;
+    const tidTekst = datert ? aktivitet.tidTekst : undefined;
+    const punktTid = datert && minutterFra !== undefined && minutterTil === undefined;
+
+    if (datert) {
+      const omfatterDag = ({ nokkel, ukedagIndeks }: (typeof dager)[number]) =>
+        nokkel >= aktivitet.datoFra &&
+        (aktivitet.datoTil === undefined || nokkel <= aktivitet.datoTil) &&
+        (aktivitet.ukedager === undefined || aktivitet.ukedager.includes(ukedagIndeks + 1));
+      const dagIndekser = dager.flatMap((dag, indeks) => omfatterDag(dag) ? [indeks] : []);
+      if (dagIndekser.length === 0) return [];
+      // A recurring date activity is an occurrence on each selected day, not a
+      // multi-day block spanning the gaps between those days.
+      if (aktivitet.ukedager !== undefined) {
+        return dagIndekser.map((indeks) => ({
+          aktivitet, fra: indeks, til: indeks, minutterFra, minutterTil, tidTekst, punktTid,
+        }));
+      }
+      return [{
+        aktivitet,
+        fra: dagIndekser[0],
+        til: dagIndekser[dagIndekser.length - 1],
+        minutterFra,
+        minutterTil,
+        tidTekst,
+        punktTid,
+      }];
+    }
+
+    const dagIndekser = dager.flatMap(({ ukedagIndeks }, indeks) =>
+      ukedagIndeks + 1 >= aktivitet.ukedagFra && ukedagIndeks + 1 <= aktivitet.ukedagTil ? [indeks] : [],
+    );
+    if (dagIndekser.length === 0) return [];
     return [{
       aktivitet,
-      fra,
-      til: dager.findLastIndex(omfatterDag),
-      minutterFra: datert ? aktivitet.minutterFra : aktivitet.timeFra * 60,
-      minutterTil: datert ? aktivitet.minutterTil : aktivitet.timeTil * 60,
-      tidTekst: datert ? aktivitet.tidTekst : undefined,
+      fra: dagIndekser[0],
+      til: dagIndekser[dagIndekser.length - 1],
+      minutterFra,
+      minutterTil,
+      punktTid: false,
     }];
   });
   const aktiviteterUtenTid = synligeAktiviteter.filter(({ minutterFra }) => minutterFra === undefined);
   const aktiviteterMedTid = synligeAktiviteter.filter(
-    (a): a is typeof a & { minutterFra: number; minutterTil: number } =>
-      a.minutterFra !== undefined && a.minutterTil !== undefined,
+    (a): a is typeof a & { minutterFra: number } => a.minutterFra !== undefined,
   );
   const forsteKalendertime = Math.min(FORSTE_TIME, ...aktiviteterMedTid.map(({ minutterFra }) => Math.floor(minutterFra / 60)));
-  const sisteKalendertime = Math.min(24, Math.max(SISTE_TIME, ...aktiviteterMedTid.map(({ minutterTil }) => Math.ceil(minutterTil / 60))));
+  const sisteKalendertime = Math.min(24, Math.max(SISTE_TIME, ...aktiviteterMedTid.map(({ minutterFra, minutterTil }) =>
+    Math.ceil((minutterTil ?? minutterFra + 1) / 60),
+  )));
   const timer = Array.from({ length: sisteKalendertime - forsteKalendertime }, (_, i) => forsteKalendertime + i);
   const antallRaderUtenTid = aktiviteterUtenTid.length;
   const forsteTidsrad = antallRaderUtenTid + 2;
+  const agendaDager = mobilAgenda ? dager.map((dag, indeks) => {
+    const forDag = synligeAktiviteter.filter(({ fra, til }) => fra <= indeks && til >= indeks);
+    return {
+      ...dag,
+      utenTid: forDag.filter(({ minutterFra }) => minutterFra === undefined),
+      medTid: forDag
+        .filter((aktivitet): aktivitet is typeof aktivitet & { minutterFra: number } => aktivitet.minutterFra !== undefined)
+        .sort((a, b) => a.minutterFra - b.minutterFra),
+    };
+  }) : [];
   const [naa, setNaa] = useState<Date | null>(null);
   useEffect(() => {
     setNaa(new Date());
@@ -134,7 +189,75 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
   }, [naaLinjeSynlig, sentrerPaaNaa]);
 
   return (
-    <div className="overflow-x-auto border-y border-ax-border-neutral-subtle sm:rounded-md sm:border">
+    <>
+    {mobilAgenda && (
+      <div className="divide-y divide-ax-border-neutral-subtle border-y border-ax-border-neutral-subtle sm:hidden">
+        {agendaDager.map(({ dato, nokkel, ukedagIndeks, utenTid, medTid }) => {
+          const datoTekst = dato.toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+          return (
+            <section key={nokkel} aria-labelledby={`agenda-dag-${nokkel}`} className="py-4">
+              <h2 id={`agenda-dag-${nokkel}`} className="mb-3 text-base font-semibold text-ax-text-neutral">
+                <span>{UKEDAGER[ukedagIndeks]}</span>
+                <span className="ml-2 font-normal text-ax-text-subtle">
+                  {dato.toLocaleDateString("nb-NO", { day: "numeric", month: "long" })}
+                </span>
+                <span className="sr-only">, {dato.toLocaleDateString("nb-NO", { year: "numeric" })}</span>
+              </h2>
+              {utenTid.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="mb-2 text-sm font-semibold text-ax-text-subtle">Uten klokkeslett</h3>
+                  <ul className="space-y-2">
+                    {utenTid.map(({ aktivitet }) => (
+                      <li key={`${aktivitet.id}-${nokkel}-uten-tid`}>
+                        <button
+                          type="button"
+                          onClick={() => onAktivitetKlikk(aktivitet)}
+                          className={`w-full rounded-md border px-3 py-3 text-left font-medium text-ax-text-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-border-accent ${FARGE_KLASSER[aktivitet.farge]}`}
+                        >
+                          {aktivitet.tittel}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {medTid.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-ax-text-subtle">Med klokkeslett</h3>
+                  <ol className="space-y-2">
+                    {medTid.map(({ aktivitet, minutterFra, minutterTil, tidTekst }) => {
+                      const tid = tidTekst ?? (minutterTil === undefined
+                        ? klokkeslett(minutterFra)
+                        : `${klokkeslett(minutterFra)}–${klokkeslett(minutterTil)}`);
+                      return (
+                        <li key={`${aktivitet.id}-${nokkel}-${minutterFra}`}>
+                          <button
+                            type="button"
+                            onClick={() => onAktivitetKlikk(aktivitet)}
+                            aria-label={`${aktivitet.tittel}, ${tid}`}
+                            className={`flex w-full items-start gap-3 rounded-md border px-3 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-border-accent ${FARGE_KLASSER[aktivitet.farge]}`}
+                          >
+                            <span className="min-w-12 pt-0.5 text-sm font-semibold tabular-nums text-ax-text-neutral">{tid}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-medium text-ax-text-neutral">{aktivitet.tittel}</span>
+                              {aktivitet.sted && <span className="mt-1 block text-sm text-ax-text-neutral-subtle">{aktivitet.sted}</span>}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              )}
+              {utenTid.length === 0 && medTid.length === 0 && (
+                <p className="text-sm text-ax-text-subtle">Ingen aktiviteter</p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    )}
+    <div className={`${mobilAgenda ? "hidden sm:block" : ""} overflow-x-auto border-y border-ax-border-neutral-subtle sm:rounded-md sm:border`}>
       <div
         ref={gridRef}
         className="relative grid"
@@ -230,8 +353,8 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
           </div>
         )}
 
-        {aktiviteterMedTid.map(({ aktivitet: a, fra, til, minutterFra, minutterTil, tidTekst }) => {
-          const synligTil = Math.min(minutterTil, sisteKalendertime * 60);
+        {aktiviteterMedTid.map(({ aktivitet: a, fra, til, minutterFra, minutterTil, tidTekst, punktTid }) => {
+          const synligTil = Math.min(minutterTil ?? minutterFra + 1, sisteKalendertime * 60);
           const forsteTime = Math.floor(minutterFra / 60);
           const sisteTime = Math.ceil(synligTil / 60);
           const tidsradFra = forsteTidsrad + forsteTime - forsteKalendertime;
@@ -248,8 +371,8 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
               <button
                 type="button"
                 onClick={() => onAktivitetKlikk(a)}
-                aria-label={tidTekst ? `${a.tittel}, ${tidTekst}` : undefined}
-                title={tidTekst ? `${a.tittel} · ${tidTekst}` : undefined}
+                aria-label={tidTekst ? `${a.tittel}, ${tidTekst}` : punktTid ? `${a.tittel}, kl. ${klokkeslett(minutterFra)}` : undefined}
+                title={tidTekst ? `${a.tittel} · ${tidTekst}` : punktTid ? `${a.tittel} · kl. ${klokkeslett(minutterFra)}` : undefined}
                 className={`absolute left-0.5 right-0.5 z-10 flex cursor-pointer flex-col items-start justify-center gap-0.5 overflow-hidden rounded-md border px-1 py-1 text-left leading-snug transition hover:brightness-95 active:brightness-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-border-accent sm:px-2 ${erDag ? "text-sm sm:text-base" : "text-xs sm:text-sm"} ${FARGE_KLASSER[a.farge]}`}
                 style={{ top: `${toppRem}rem`, height: `${Math.max(hoydeRem, 1.5)}rem` }}
               >
@@ -262,5 +385,6 @@ export function Timeplan({ aktiviteter, ukeStart, visning, valgtDag, onAktivitet
         })}
       </div>
     </div>
+    </>
   );
 }

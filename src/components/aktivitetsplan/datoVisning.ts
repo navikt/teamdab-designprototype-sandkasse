@@ -8,9 +8,28 @@ export interface DatoLinje {
 }
 
 function formatDato(iso: string): string {
-  const d = new Date(iso);
+  const [aar, maaned, dag] = iso.split("-").map(Number);
+  const d = new Date(aar, maaned - 1, dag);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(iso) ||
+    d.getFullYear() !== aar ||
+    d.getMonth() !== maaned - 1 ||
+    d.getDate() !== dag
+  ) {
+    return iso;
+  }
   return `${d.getDate()}. ${MANEDER[d.getMonth()]} ${d.getFullYear()}`;
 }
+
+const UKEDAGER: Record<number, string> = {
+  1: "Mandag",
+  2: "Tirsdag",
+  3: "Onsdag",
+  4: "Torsdag",
+  5: "Fredag",
+  6: "Lørdag",
+  7: "Søndag",
+};
 
 // Datovisning følger faste regler per aktivitetstype:
 // - "Møte med Nav": ett tidspunkt (dato + klokkeslett), ikke en periode.
@@ -38,22 +57,39 @@ export function getDatoLinjer(kort: AktivitetsKort): DatoLinje[] {
 
   // Som i prod vises kun «Fra» når «Jobb jeg har nå» ikke har sluttdato.
   if (kort.startDato && kort.type === "Jobb jeg har nå" && !kort.sluttDato) {
-    return [{ label: "Fra", verdi: formatDato(kort.startDato) }];
+    const linjer = [{ label: "Fra", verdi: formatDato(kort.startDato) }];
+    return leggTilTidsplanLinjer(linjer, kort);
   }
 
+  let linjer: DatoLinje[] = [];
   if (kort.startDato) {
-    return [
+    linjer = [
       { label: "Fra", verdi: formatDato(kort.startDato) },
-      { label: "Til", verdi: formatDato(kort.sluttDato ?? kort.startDato) },
+      ...(
+        kort.sluttDato
+          ? [{ label: "Til", verdi: formatDato(kort.sluttDato) }]
+          : kort.ukedager?.length
+            ? []
+            : [{ label: "Til", verdi: formatDato(kort.startDato) }]
+      ),
     ];
+  } else if (kort.dateRange) {
+    // Fallback for aktiviteter lagt til via "Ny aktivitet"-modalen, som kun har fritekst i dateRange.
+    linjer = [{ label: "Tidspunkt", verdi: kort.dateRange }];
   }
 
-  // Fallback for aktiviteter lagt til via "Ny aktivitet"-modalen, som kun har fritekst i dateRange.
-  if (kort.dateRange) {
-    return [{ label: "Tidspunkt", verdi: kort.dateRange }];
-  }
+  return leggTilTidsplanLinjer(linjer, kort);
+}
 
-  return [];
+function leggTilTidsplanLinjer(linjer: DatoLinje[], kort: AktivitetsKort): DatoLinje[] {
+  const ukedager = kort.ukedager
+    ?.filter((dag) => UKEDAGER[dag])
+    .sort((a, b) => a - b)
+    .map((dag) => UKEDAGER[dag]);
+  if (ukedager?.length) linjer.push({ label: "Ukedager", verdi: ukedager.join(", ") });
+  if (kort.klokkeslett) linjer.push({ label: "Kl.", verdi: kort.klokkeslett });
+  if (kort.sluttKlokkeslett) linjer.push({ label: "Til kl.", verdi: kort.sluttKlokkeslett });
+  return linjer;
 }
 
 export function getDatoTekst(kort: AktivitetsKort): string | undefined {

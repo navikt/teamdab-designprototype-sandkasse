@@ -39,7 +39,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Testene dekker veiledervelgeren i møte-modalen på desktop. De bruker utviklingsserveren på port 3000 hvis den kjører, ellers starter Playwright den.
+Testene dekker veiledervelgeren i møtemodalen og kalenderen i Framtid-2, inkludert gjentakende aktiviteter på mobil. Testene bruker utviklingsserveren på port 3000 hvis den kjører. Ellers starter Playwright serveren.
 
 ## Testdata
 

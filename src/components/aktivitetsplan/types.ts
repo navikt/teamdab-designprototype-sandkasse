@@ -111,6 +111,8 @@ export interface AktivitetsKort {
   // Strukturerte datoer (ISO, YYYY-MM-DD) brukt av bruker-flatens sortering/kalendervisning.
   startDato?: string;
   sluttDato?: string;
+  // Ukedager for gjentakende aktivitet (ISO: mandag=1 til søndag=7).
+  ukedager?: number[];
   // Uten fast dato/klokkeslett, f.eks. løpende jobbsøking. Regnes som løpende også når startDato mangler.
   lopende?: boolean;
 
@@ -129,6 +131,7 @@ export interface AktivitetsKort {
   moteform?: MoteForm;
   // Klokkeslett (HH:MM), brukt for "Møte med Nav" som har én dato + ett tidspunkt i stedet for Fra/Til.
   klokkeslett?: string;
+  sluttKlokkeslett?: string;
   varighet?: string;
   // Kilden til `varighet` for "Møte med Nav" (varighet vises formatert, f.eks. «1 time, 30 minutter»).
   varighetMinutter?: number;
