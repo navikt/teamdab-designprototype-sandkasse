@@ -20,6 +20,7 @@ export const JUSTERINGER = [
 export type JusteringId = (typeof JUSTERINGER)[number]["id"];
 
 export interface Refleksjon {
+  sendt?: "ja" | "nei";
   intervju?: Intervju;
   tilbakemelding?: string;
   justere: JusteringId[];

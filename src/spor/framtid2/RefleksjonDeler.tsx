@@ -9,6 +9,14 @@ const INTERVJU_TEKST: Record<Intervju, string> = { ja: "Ja", nei: "Nei", "ikke-e
 
 export function Svar({ r }: { r: Refleksjon }) {
   const justeringer = r.justere.map((j) => JUSTERINGER.find((x) => x.id === j)?.tekst).filter(Boolean);
+  if (r.sendt === "nei") {
+    return (
+      <dl className="m-0">
+        <Detail as="dt" className="text-ax-text-neutral-subtle">Har du sendt søknad?</Detail>
+        <BodyShort as="dd" className="m-0">Nei, ikke ennå</BodyShort>
+      </dl>
+    );
+  }
   return (
     <dl className="m-0 flex flex-col gap-2">
       {r.intervju && (
@@ -34,6 +42,7 @@ export function Svar({ r }: { r: Refleksjon }) {
 }
 
 export function RefleksjonModal({ kort, startVerdi, onLagre, onClose }: { kort: AktivitetsKort; startVerdi?: Refleksjon; onLagre: (r: Refleksjon) => void; onClose: () => void }) {
+  const [sendt, setSendt] = useState<"ja" | "nei" | undefined>(startVerdi?.sendt ?? (startVerdi || erAvslag(kort) ? "ja" : undefined));
   const [intervju, setIntervju] = useState<Intervju | undefined>(startVerdi?.intervju);
   const [tilbakemelding, setTilbakemelding] = useState(startVerdi?.tilbakemelding ?? "");
   const [justere, setJustere] = useState<JusteringId[]>(startVerdi?.justere ?? []);
@@ -41,7 +50,8 @@ export function RefleksjonModal({ kort, startVerdi, onLagre, onClose }: { kort: 
   const avslag = erAvslag(kort);
 
   const lagre = () =>
-    onLagre({
+    onLagre(sendt === "nei" ? { sendt, justere: [], dato: new Date().toISOString() } : {
+      sendt,
       intervju,
       tilbakemelding: tilbakemelding.trim() || undefined,
       justere,
@@ -53,6 +63,12 @@ export function RefleksjonModal({ kort, startVerdi, onLagre, onClose }: { kort: 
     <Modal open onClose={onClose} header={{ heading: `Hvordan gikk det? ${kort.title}` }} width="medium">
       <Modal.Body className="flex flex-col gap-6">
         <BodyShort>Du velger selv hvor mye du svarer på. Veilederen din kan se svarene og bruker dem til å hjelpe deg.</BodyShort>
+        <RadioGroup legend="Har du sendt søknad?" value={sendt ?? ""} onChange={(v: "ja" | "nei") => setSendt(v)}>
+          <Radio value="ja">Ja</Radio>
+          <Radio value="nei">Nei, ikke ennå</Radio>
+        </RadioGroup>
+        {sendt === "nei" && <BodyShort>Ingen stress. Du får spørsmålet igjen om du endrer svaret her når du har sendt den.</BodyShort>}
+        {sendt === "ja" && (<>
         <RadioGroup legend="Fikk du intervju?" value={intervju ?? ""} onChange={(v: Intervju) => setIntervju(v)}>
           <Radio value="ja">Ja</Radio>
           <Radio value="nei">Nei</Radio>
@@ -70,9 +86,10 @@ export function RefleksjonModal({ kort, startVerdi, onLagre, onClose }: { kort: 
           {JUSTERINGER.map((j) => <Checkbox key={j.id} value={j.id}>{j.tekst}</Checkbox>)}
         </CheckboxGroup>
         <Textarea label="Noe annet?" description="Valgfritt." value={annet} onChange={(e) => setAnnet(e.target.value)} />
+        </>)}
       </Modal.Body>
       <Modal.Footer>
-        <Button onClick={lagre}>Lagre</Button>
+        <Button onClick={lagre} disabled={!sendt}>Lagre</Button>
         <Button variant="tertiary" onClick={onClose}>Avbryt</Button>
       </Modal.Footer>
     </Modal>
